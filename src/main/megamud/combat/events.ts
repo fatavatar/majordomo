@@ -34,6 +34,7 @@ import {
   dropUnkeptCreatures,
   enemiesHere,
   findEntity,
+  foesHere,
   removeEntity,
   stopToKill,
   unkeepAll
@@ -746,7 +747,7 @@ function killedSomething(s: Session): number {
   clearTargetCasts(s);
   clearCastMode(s);
   setState(s, State.Nothing);
-  if (enemiesHere(s, s.Combat_AttackNeutral) === 0) {
+  if (foesHere(s) === 0) {
     combatOff(s);
     s.lookDue = 1;
     return 1;

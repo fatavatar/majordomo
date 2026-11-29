@@ -17,7 +17,7 @@ import { abbrev, idiv } from '../cstr';
 import { postBackstab, postMeditate, postRest } from '../health/prepost';
 import { healthStep } from '../health/rest';
 import { hangupAllowed } from '../room/checkNames';
-import { allAttackable, currentTarget, enemiesHere, stopToKill } from '../room/entities';
+import { allAttackable, currentTarget, enemiesHere, foesHere, stopToKill } from '../room/entities';
 import { automated, moving, type RoomEntity, type Session } from '../Session';
 import { hangUp } from './game';
 import { send } from './send';
@@ -191,7 +191,7 @@ function reasonsToRun(s: Session, stop: number): { stop: number; fled: boolean }
       `[Run ${s.Combat_RunRooms}: Mana/Kai too low (${pct}%)]`
     );
   }
-  const n = enemiesHere(s, s.Combat_AttackNeutral);
+  const n = foesHere(s);
   if (stop === 0 && s.runCount === 0 && s.MegaMud_AutoNuke !== 0 && s.Combat_MinMstrs > 0) {
     const once = s.Combat_ClearOnceEngaged === 0 || s.engagedHere === 0;
     if (n < s.Combat_MinMstrs && once) {
@@ -274,12 +274,12 @@ export function runCheck(s: Session): number {
         sneakStep(s);
         return 1;
       }
-      if (s.target === '' && enemiesHere(s, s.Combat_AttackNeutral) === 0) {
+      if (s.target === '' && foesHere(s) === 0) {
         s.attackDue = 0;
         return 0;
       }
     }
-  } else if (s.inCombat === 0 && s.target === '' && enemiesHere(s, s.Combat_AttackNeutral) === 0) {
+  } else if (s.inCombat === 0 && s.target === '' && foesHere(s) === 0) {
     s.attackDue = 0;
     return 0;
   }

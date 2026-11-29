@@ -16,7 +16,7 @@ import { recoverCorpse } from '../player/corpse';
 import { combatOff } from '../combat/engaged';
 import { healStep } from '../health/heal';
 import { healthStep } from '../health/rest';
-import { enemiesHere } from '../room/entities';
+import { enemiesHere, foesHere } from '../room/entities';
 import type { Session } from '../Session';
 import { refreshStatus } from '../status';
 import { blessStep } from './bless';
@@ -164,7 +164,7 @@ export function schedule(s: Session): boolean {
     if (s.now - s.roomLookedAt < s.Comms_LagWait + 2) return true;
     return lookAgain(s, 8, 'Re-displaying room', true);
   }
-  if (enemiesHere(s, s.Combat_AttackNeutral) === 0 && !fightClear(s)) combatOff(s);
+  if (foesHere(s) === 0 && !fightClear(s)) combatOff(s);
   if (s.equipsPending > 0) return false;
   if (s.healthFirst !== 0 && enemiesHere(s, 0) === 0) {
     /*

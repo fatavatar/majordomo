@@ -14,7 +14,7 @@ import { indexOfNoCase } from '../cstr';
 import { castSpell, equipForSpell } from '../health/cast';
 import { weakestMember } from '../party/members';
 import { blessCommand } from '../player/cast';
-import { enemiesHere } from '../room/entities';
+import { foesHere } from '../room/entities';
 import type { Session } from '../Session';
 import { findSpell } from '../spells/lookup';
 import { forgetAwaited, setState } from './state';
@@ -57,12 +57,7 @@ function due(s: Session, i: number, first: boolean): boolean {
 export function blessStep(s: Session, fighting: number): number {
   if (s.runCount >= 1 && fighting === 0) return 0;
   if (s.MegaMud_AutoBless === 0 || s.state === State.Backstabbing) return 0;
-  if (
-    s.state === State.Nothing &&
-    s.sneaking !== 0 &&
-    s.walking !== 0 &&
-    enemiesHere(s, s.Combat_AttackNeutral) >= 1
-  ) {
+  if (s.state === State.Nothing && s.sneaking !== 0 && s.walking !== 0 && foesHere(s) >= 1) {
     return 0;
   }
   if (s.state === State.Blessing) {

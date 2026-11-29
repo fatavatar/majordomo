@@ -4607,8 +4607,10 @@ settings:
     noMatch: No monster matches that search.
     none: No monsters yet. Import the Monsters.md from a MegaMUD data folder, or add one.
     note: What to do about particular monsters here — MegaMUD's monster details, used by every
-      character that plays this realm. Friends are never attacked; Avoid is only hit back; Flee
-      runs from it before anything else; Hang up disconnects when it is in the room. A priority
+      character that plays this realm. Enemies are attacked; Friends never are; Avoid is only hit
+      back, and keeps room spells from being cast while it is there; Flee runs from it before
+      anything else; Hang up disconnects when it is in the room. Not hostile says only that it
+      will not attack first, so resting beside it is allowed. A priority
       sets the order monsters are attacked in, below any row on the realm's Attack Priority list.
       A character's own monster rows change only what they state. Importing replaces the table.
     nothingSaid: "{file} names {count} monsters but says nothing particular about any of them, so the realm's table was left as it was."

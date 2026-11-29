@@ -11,7 +11,7 @@ import { clearMultiCounts, targetLeft } from '../combat/engaged';
 import { indexFrom, indexOf, stricmp, trimSpaces } from '../cstr';
 import type { Session } from '../Session';
 import { checkNames, coinValue } from './checkNames';
-import { addEntity, dropUnkeptCreatures, enemiesHere, findEntity, removeEntity } from './entities';
+import { addEntity, dropUnkeptCreatures, findEntity, foesHere, removeEntity } from './entities';
 import { State } from '../states';
 import {
   LineFlag,
@@ -52,7 +52,7 @@ export function alsoHereLine(s: Session, line: string): number {
     const colour = s.line.attr[found];
     if (colour !== 5 && colour !== 0xd && colour !== 2) return 0;
     if (s.state === State.Looking) return 1;
-    before = enemiesHere(s, s.Combat_AttackNeutral);
+    before = foesHere(s);
     for (const e of s.room) if (e.type !== EntityType.Item) e.flags |= EntityFlag.NotRelisted;
     dropUnkeptCreatures(s);
     at = found + 0xb;
@@ -114,11 +114,7 @@ export function alsoHereLine(s: Session, line: string): number {
   }
   checkNames(s);
   prioritize(s);
-  if (
-    s.Combat_ResetMultiOnMobEntry !== 0 &&
-    before > 0 &&
-    before < enemiesHere(s, s.Combat_AttackNeutral)
-  ) {
+  if (s.Combat_ResetMultiOnMobEntry !== 0 && before > 0 && before < foesHere(s)) {
     clearMultiCounts(s);
   }
   s.lineFlags |= LineFlag.CreaturesListed;

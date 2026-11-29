@@ -5,18 +5,18 @@ import { applyImmunity } from '../combat/immunity';
 import { breakOff, combatEngaged } from '../combat/engaged';
 import { combatRoundEnd } from '../combat/rounds';
 import { blowStruck } from '../combat/timer';
-import { newItem } from '../data';
+import { newItem, newMonster } from '../data';
 import { setState } from '../script/state';
 import { combatStep, partyHeal, selfHeal } from '../combat/heal';
 import type { SpellRec } from '../data';
-import { addEntity } from '../room/entities';
+import { addEntity, allAttackable } from '../room/entities';
 import type { Session } from '../Session';
 import { escapeCheck } from '../script/escape';
 import { runCheck } from '../script/run';
 import { schedule } from '../script/scheduler';
 import { session } from './fixture';
 import { State } from '../states';
-import { PartyFlag, EntityType, LineFlag, Stance } from '../flags';
+import { EntityFlag, EntityType, LineFlag, MonsterFlag, PartyFlag, Stance } from '../flags';
 
 /* `0x4120b0`, `0x412b10`, `0x412120` and `0x40f510`, read 2026-10-12. */
 
@@ -443,6 +443,31 @@ describe('running and attacking (0x40e190)', () => {
     const { s, out } = fighter([]);
     expect(runCheck(s)).toBe(0);
     expect(out.sent).toEqual([]);
+  });
+});
+
+/*
+ * Ours (2026-11-29): the forgotten dragon slayer, marked Enemy and not
+ * hostile, stood beside Bowel unfought. Not hostile is its aggression; what
+ * is fought is its relationship, and one to avoid keeps room spells off.
+ */
+describe('what is fought, by relationship', () => {
+  it('attacks an enemy that would not attack first', () => {
+    const { s, out } = fighter([]);
+    const e = monster(s, 'forgotten dragon slayer');
+    e.mon = { ...newMonster(s.data), name: e.name, flags: MonsterFlag.NotHostile };
+    expect(runCheck(s)).toBe(1);
+    expect(out.sent).toEqual(['a forgotten dragon slayer\r']);
+  });
+
+  it('keeps a room spell off a monster to avoid, until it has attacked', () => {
+    const { s } = fighter([]);
+    monster(s, 'giant rat');
+    const avoided = monster(s, 'mutated dragon');
+    avoided.kind = Stance.Avoid;
+    expect(allAttackable(s)).toBe(0);
+    avoided.flags |= EntityFlag.Fought;
+    expect(allAttackable(s)).toBe(1);
   });
 });
 

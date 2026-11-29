@@ -504,6 +504,16 @@ the terminal's reset (`0x418280`).
   Fatty never looked, so he never fought. Such a blow now looks at the room
   on the same terms as a blow at this character (`unseenAttacker` in
   `combat/blows.ts`). Whatever the room then shows is fought as usual.
+- **What is fought is the relationship, never Not hostile** (asked for
+  2026-11-29). MegaMUD counts a not-hostile enemy as one to fight only with
+  the Combat tab's _Attack Non-Hostiles_ on (`0x472830`'s `alsoNeutral`).
+  The forgotten dragon slayer, marked Enemy and Not hostile, stood beside
+  Bowel unfought. Not hostile is the monster's own aggression, so it still
+  lets this character rest beside one (`enemiesHere(s, 0)`), but every
+  count of what to fight is now `foesHere` (`room/entities.ts`), which goes
+  by the relationship alone. _Attack Non-Hostiles_ is kept in the settings
+  and decides nothing. And a monster to avoid holds back room spells as a
+  friend does (`allAttackable`, `0x4749d0`), until it has attacked.
 
 ## Order of work
 
