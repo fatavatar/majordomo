@@ -36,6 +36,18 @@ export function enemiesHere(s: Session, alsoNeutral: number): number {
 }
 
 /**
+ * Ours (2026-11-29): the enemies here to fight, by their relationship alone.
+ * MegaMUD counts a not-hostile enemy among them only with the Combat tab's
+ * *Attack Non-Hostiles* on, and so stood beside the forgotten dragon slayer
+ * marked Enemy, never opening on it. Not hostile is the monster's own
+ * aggression — whether it attacks unprovoked, which `enemiesHere(s, 0)`
+ * still weighs for resting and healing — not whether it is fought.
+ */
+export function foesHere(s: Session): number {
+  return enemiesHere(s, 1);
+}
+
+/**
  * `0x471190`: a new, empty entry. It goes to the end, or to the front when
  * in a party with `Party.AttackReverse` on.
  */
@@ -164,7 +176,10 @@ export function currentTarget(s: Session): RoomEntity | null {
  * `0x4749d0`: everyone here may be hit by a room spell. Items, hostile
  * entries and attackers aside: a player only when PvP is "attack all" (5) or
  * when it is a party member not flagged `4`; a monster only when it is not a
- * friend (kind 2); anything else, never.
+ * friend (kind 2) — nor, ours (2026-11-29), one to avoid (kind 3), which is
+ * never started on and so is not to be caught in a room spell either; one
+ * that has attacked is fought, and no longer holds the spell back; anything
+ * else, never.
  */
 export function allAttackable(s: Session): number {
   for (const e of s.room) {
@@ -182,7 +197,11 @@ export function allAttackable(s: Session): number {
           .findIndex((m) => (m.flags28 & PartyFlag.Invited) === 0 && stricmp(e.name, m.name) === 0);
         if (i === -1) return 0;
       }
-    } else if (e.type !== EntityType.Monster || e.kind === Stance.Friend) {
+    } else if (
+      e.type !== EntityType.Monster ||
+      e.kind === Stance.Friend ||
+      e.kind === Stance.Avoid
+    ) {
       return 0;
     }
   }

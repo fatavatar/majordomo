@@ -16,7 +16,8 @@
  * `idh_dlg_mstrinfo`, `idh_relationships`):
  *
  * - **relationship** — `friend` is never attacked, even when it swings first;
- *   `avoid` is never started on but is hit back; `enemy` is attacked on sight,
+ *   `avoid` is never started on, nor caught in a room spell (ours, 2026-11-29),
+ *   but is hit back; `enemy` is attacked on sight,
  *   which is also how an unlisted monster is treated; `escape` (MegaMUD's
  *   *Flee*) is run from, and
  *   everything else in the room with it is ignored; `hangup` ends the
@@ -24,8 +25,10 @@
  * - **priority** — MegaMUD's five attack bands, the same five
  *   `combat.mobPriority` states. A `mobPriority` row still wins, because it
  *   is the more specific statement.
- * - **notHostile** — it will not attack unprovoked, so resting in its room is
- *   allowed.
+ * - **notHostile** — its own aggression: it will not attack unprovoked, so
+ *   resting in its room is allowed. Whether it is fought is its
+ *   relationship's (ours, 2026-11-29; MegaMUD's *Attack Non-Hostiles*
+ *   no longer decides it).
  * - **noBackstab** — the opener is not a backstab on this one.
  * - **stopToKill** — a lap or a walk stops to kill it even below `minMobs`.
  * - **preAttack / attack** — a spell cast before the fight is opened (it

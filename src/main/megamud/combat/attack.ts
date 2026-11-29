@@ -14,7 +14,7 @@
  */
 import { idiv } from '../cstr';
 import { castSpell, equipForSpell } from '../health/cast';
-import { allAttackable, currentTarget, enemiesHere } from '../room/entities';
+import { allAttackable, currentTarget, enemiesHere, foesHere } from '../room/entities';
 import { forgetAwaited, setState } from '../script/state';
 import type { RoomEntity, Session } from '../Session';
 import { findSpell } from '../spells/lookup';
@@ -256,7 +256,7 @@ export function attack(s: Session, mode: number, target: RoomEntity | null): num
   }
   if (plan.spell === '') return 0;
   if (
-    (plan.monsters < 1 || plan.monsters <= enemiesHere(s, s.Combat_AttackNeutral)) &&
+    (plan.monsters < 1 || plan.monsters <= foesHere(s)) &&
     plan.maxDamage !== 0 &&
     plan.cap !== 0 &&
     plan.done < plan.cap &&

@@ -3,7 +3,7 @@
  * (`0x425b60`–`0x426b00`). See docs/megamud/megamud-exe.md, *Attack casts*.
  */
 import type { SpellRec } from '../data';
-import { allAttackable, currentTarget, enemiesHere } from '../room/entities';
+import { allAttackable, currentTarget, enemiesHere, foesHere } from '../room/entities';
 import type { Session } from '../Session';
 import { findSpell } from '../spells/lookup';
 import { isCastState, State } from '../states';
@@ -244,7 +244,7 @@ export function spellTakesTarget(spell: SpellRec | null): number {
  */
 export function wantsRoomSpell(s: Session, anyway: number): number {
   if (s.allOff !== 0 || s.MegaMud_AutoCombat === 0 || s.MegaMud_AutoNuke === 0) return 0;
-  const n = enemiesHere(s, s.Combat_AttackNeutral);
+  const n = foesHere(s);
   if (n === 0) return 0;
   if (anyway === 0 && allAttackable(s) === 0) return 0;
   if (
