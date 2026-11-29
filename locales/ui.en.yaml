@@ -2986,8 +2986,9 @@ cards:
       rankAuto: As listed
       regroup: Regroup automatically
       regroupHint:
-        Invite back a member who drops out of the party, and bring one of your own characters to the
-        leader first. A member who says @forget is left out until you put them back.
+        Invite back a member who drops out of the party once they are standing with the leader. Nobody
+        is walked to the leader until you press Re-invite. A member who says @forget is left out until
+        you put them back.
       remove: Remove
       removeAria: 'Take {name} off the party'
     empty: Not in a Party (Solo)
