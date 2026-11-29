@@ -26,6 +26,7 @@ import {
   type SpellRec
 } from '../megamud/data';
 import { applyItemRule } from '../megamud/fromWorld';
+import { RecordLayer } from './recordLayer';
 import { bbsSetup } from '../megamud/bbs';
 import { CAST_IMMUNITY, refreshImmunities } from '../megamud/combat/immunity';
 import {
@@ -82,7 +83,6 @@ import {
   monsterRecords,
   rememberItem,
   rememberPlayers,
-  rememberRule,
   ruleOnto,
   rememberStance,
   savedItems,
@@ -653,13 +653,15 @@ export class MegaEngine {
   private itemRules: readonly ItemRule[] = [];
   /** What was queued for an action kept beside the engine, told when it is sent. See `queue`. */
   private sentHooks: { command: string; onSent: () => void }[] = [];
-  /** Items an errand has lent Auto-Get, by key, with the bit as it was. See `alsoTake`. */
-  private readonly lentItems = new Map<string, number>();
-  /** Monsters a quest has lent as enemies, by key, with each record as it was. See `alsoFight`. */
-  private readonly lentMonsters = new Map<
-    string,
-    { rec: MonsterRec; relationship: number; flags: number }[]
-  >();
+  /** What our monster and item tables have put on the records, to take off for the next (`RecordLayer`). */
+  private readonly monsterRuled = new RecordLayer<MonsterRec>();
+  private readonly itemRuled = new RecordLayer<ItemRec>();
+  /** Items an errand has lent Auto-Get, by key, and what that put on their records. See `alsoTake`. */
+  private readonly lentItems = new Set<string>();
+  private readonly itemLent = new RecordLayer<ItemRec>();
+  /** Monsters a quest has lent as enemies, by key, and what that put on their records. See `alsoFight`. */
+  private readonly lentMonsters = new Set<string>();
+  private readonly monsterLent = new RecordLayer<MonsterRec>();
   /** Signatures learned since they were last kept. */
   private readonly unkept = new Map<RoomId, number>();
   /** When our tracker had each of the ten blessing slots put up, at the last look; null when down. */
@@ -788,34 +790,42 @@ export class MegaEngine {
   /**
    * Our monster table, the realm's rows with the character's own laid over
    * them, written onto MegaMUD's monster records over what the realm's
-   * `Monsters.md` and the lore said: the player's word is the last.
+   * `Monsters.md` and the lore said: the player's word is the last. The last
+   * table is taken off first (`RecordLayer`), so what a row stopped saying
+   * goes back to the record's own while the character plays.
    */
   useMonsters(rules: readonly MonsterRule[]): void {
     this.monsterRules = rules;
+    // What an errand lent is over the table: off first, and back on over the new one.
+    this.monsterLent.takeOff();
+    this.monsterRuled.takeOff();
     const index = monsterIndex(this.s);
-    for (const rule of rules) rememberRule(this.s, rule, index);
-    // What an errand has lent stays lent through the table changing under it.
-    for (const mob of this.lentMonsters.keys()) this.fightOnto(mob);
-    findLongestFirst(this.s);
+    for (const rule of rules)
+      for (const rec of monsterRecords(this.s, rule.mob, index))
+        this.monsterRuled.put(rec, (r) => ruleOnto(r, rule));
+    this.fightOnto();
   }
 
   /**
    * Our item table put on MegaMUD's item records as its item details would
    * have edited them, an item the records do not name added: a table edited
-   * while the character plays reaches it, as the monster table does.
+   * while the character plays reaches it, as the monster table does, the
+   * last one taken off first.
    */
   useItems(rules: readonly ItemRule[]): void {
     this.itemRules = rules;
+    this.itemLent.takeOff();
+    this.itemRuled.takeOff();
     // The records by key, found once: see `monsterIndex`.
     const index = new Map<string, ItemRec>();
     for (const item of this.s.data.items) {
       const key = itemKey(item.name);
       if (!index.has(key)) index.set(key, item);
     }
-    for (const rule of rules) {
-      applyItemRule(this.itemRecord(rule.item, index), rule, this.host.world());
-    }
-    for (const name of this.lentItems.keys()) this.takeOnto(name);
+    const world = this.host.world();
+    for (const rule of rules)
+      this.itemRuled.put(this.itemRecord(rule.item, index), (r) => applyItemRule(r, rule, world));
+    this.takeOnto();
   }
 
   /**
@@ -825,17 +835,13 @@ export class MegaEngine {
    */
   alsoTake(name: string, on: boolean): void {
     const key = itemKey(name);
+    if (on === this.lentItems.has(key)) return;
     if (on) {
-      if (this.lentItems.has(key)) return;
-      this.lentItems.set(key, this.itemRecord(name).flags & ITEM_FLAG_BITS.collect);
-      this.takeOnto(key);
-      return;
-    }
-    const was = this.lentItems.get(key);
-    if (was === undefined) return;
-    this.lentItems.delete(key);
-    const rec = this.s.data.items.find((item) => itemKey(item.name) === key);
-    if (rec) rec.flags = (rec.flags & ~ITEM_FLAG_BITS.collect) | was;
+      this.lentItems.add(key);
+      this.itemRecord(name);
+    } else this.lentItems.delete(key);
+    this.itemLent.takeOff();
+    this.takeOnto();
   }
 
   /**
@@ -854,9 +860,12 @@ export class MegaEngine {
     return added;
   }
 
-  private takeOnto(key: string): void {
-    const rec = this.s.data.items.find((item) => itemKey(item.name) === key);
-    if (rec) rec.flags |= ITEM_FLAG_BITS.collect;
+  /** Every item an errand has lent, Auto-Get set over the table. */
+  private takeOnto(): void {
+    for (const key of this.lentItems) {
+      const rec = this.s.data.items.find((item) => itemKey(item.name) === key);
+      if (rec) this.itemLent.put(rec, (r) => (r.flags |= ITEM_FLAG_BITS.collect));
+    }
   }
 
   /**
@@ -866,30 +875,21 @@ export class MegaEngine {
    */
   alsoFight(mob: string, on: boolean): void {
     const key = mobKey(mob);
-    if (on) {
-      if (this.lentMonsters.has(key)) return;
-      const records = monsterRecords(this.s, mob);
-      this.lentMonsters.set(
-        key,
-        records.map((rec) => ({ rec, relationship: rec.relationship, flags: rec.flags }))
-      );
-      this.fightOnto(key);
-      findLongestFirst(this.s);
-      return;
-    }
-    const was = this.lentMonsters.get(key);
-    if (was === undefined) return;
-    this.lentMonsters.delete(key);
-    for (const { rec, relationship, flags } of was) {
-      rec.relationship = relationship;
-      rec.flags = flags;
-    }
+    if (on === this.lentMonsters.has(key)) return;
+    if (on) this.lentMonsters.add(key);
+    else this.lentMonsters.delete(key);
+    this.monsterLent.takeOff();
+    this.fightOnto();
   }
 
-  private fightOnto(key: string): void {
-    for (const { rec } of this.lentMonsters.get(key) ?? []) {
-      ruleOnto(rec, { mob: key, relationship: 'enemy', notHostile: false });
-    }
+  /** Every monster a quest has lent, an enemy over the table. */
+  private fightOnto(): void {
+    for (const key of this.lentMonsters)
+      for (const rec of monsterRecords(this.s, key))
+        this.monsterLent.put(rec, (r) =>
+          ruleOnto(r, { mob: key, relationship: 'enemy', notHostile: false })
+        );
+    findLongestFirst(this.s);
   }
 
   /**
@@ -977,6 +977,9 @@ export class MegaEngine {
     for (const spell of s.data.spells) if (known.has(spell.name)) spell.flags |= SpellFlag.Known;
     this.lastingMarked = false;
     this.recall();
+    // A fresh copy carries nothing of our tables or of what was lent.
+    for (const layer of [this.monsterRuled, this.monsterLent, this.itemRuled, this.itemLent])
+      layer.forget();
     this.useMonsters(this.monsterRules);
     this.useItems(this.itemRules);
     const item = (rec: ItemRec | null): ItemRec | null =>

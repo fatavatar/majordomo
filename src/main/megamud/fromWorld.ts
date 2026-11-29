@@ -2,7 +2,7 @@
  * MegaMUD's databases built from our own stores rather than read from its
  * `.md` files (2026-10-13): the realm's facts from its converted data
  * (`WorldGraph`), and the player's choices from the realm's tables —
- * monsters (`monsters.yaml`, put on by `rememberRule`), items (`items.yaml`)
+ * monsters (`monsters.yaml`, put on by `ruleOnto`), items (`items.yaml`)
  * and messages (`messages.yaml`).
  *
  * Every field below was checked against Skinny's own MegaMUD files on the

@@ -26,7 +26,14 @@ import { State } from '../../megamud/states';
 import { readMegaMudLoop } from '../../../shared/megamudPaths';
 import { headFor } from '../../megamud/move/destinations';
 import { copyPath, freeSteps, seekStep } from '../../megamud/move/path';
-import { Darkness, EntityType, ItemFlag, MessageFlag, SpellFlag } from '../../megamud/flags';
+import {
+  Darkness,
+  EntityType,
+  ItemFlag,
+  MessageFlag,
+  MonsterFlag,
+  SpellFlag
+} from '../../megamud/flags';
 import { messageRec } from '../../megamud/fromWorld';
 import type { MessageTrigger } from '../../../shared/messageTriggers';
 
@@ -190,6 +197,72 @@ describe('what an errand lends the engine', () => {
     expect(rec().relationship).toBe(4);
     e.alsoFight('stone statue', false);
     expect({ relationship: rec().relationship, flags: rec().flags }).toEqual(before);
+    e.dispose();
+  });
+});
+
+/*
+ * A table edited while the character plays (2026-11-29): a switch turned
+ * off, a spell cleared or a row removed was saved, and the record went on
+ * with what the last row had set until the next start.
+ */
+describe('a table edited while the character plays', () => {
+  it('puts back on a monster what its row no longer says', () => {
+    const { e } = engine();
+    const rec = () => e.s.data.monsters.find((m) => m.name === 'cave bear')!;
+    e.useMonsters([{ mob: 'cave bear', relationship: 'enemy' }]);
+    const own = { ...rec() };
+    e.useMonsters([
+      {
+        mob: 'cave bear',
+        relationship: 'avoid',
+        priority: 'first',
+        noBackstab: true,
+        attack: { spell: 'mmis', max: 3 }
+      }
+    ]);
+    expect(rec()).toMatchObject({ relationship: 3, attackSpell: 'mmis', attackMax: 3 });
+    expect(rec().flags & (MonsterFlag.DontBackstab | MonsterFlag.PriorityFirst)).not.toBe(0);
+    e.useMonsters([{ mob: 'cave bear', relationship: 'enemy' }]);
+    expect(rec()).toEqual(own);
+    e.useMonsters([]);
+    expect(rec().relationship).toBe(0);
+    e.dispose();
+  });
+
+  it('leaves alone a bit the engine set in play', () => {
+    const { e } = engine();
+    const rec = () => e.s.data.monsters.find((m) => m.name === 'cave bear')!;
+    e.useMonsters([{ mob: 'cave bear', noBackstab: true }]);
+    rec().flags |= MonsterFlag.FindFirst;
+    e.useMonsters([]);
+    expect(rec().flags & (MonsterFlag.DontBackstab | MonsterFlag.FindFirst)).toBe(
+      MonsterFlag.FindFirst
+    );
+    e.dispose();
+  });
+
+  it('puts back on an item what its row no longer says', () => {
+    const { e } = engine();
+    const rec = () => e.s.data.items.find((item) => item.name === 'gate key')!;
+    e.useItems([{ item: 'gate key', collect: true, keep: 2 }]);
+    expect(rec()).toMatchObject({ min: 2 });
+    expect(rec().flags & ItemFlag.Collect).toBe(ItemFlag.Collect);
+    e.useItems([{ item: 'gate key' }]);
+    expect(rec().min).toBe(0);
+    expect(rec().flags & ItemFlag.Collect).toBe(0);
+    e.dispose();
+  });
+
+  it('gives a lent monster back to the table as it stands now', () => {
+    const { e } = engine();
+    const rec = () => e.s.data.monsters.find((m) => m.name === 'stone statue')!;
+    e.useMonsters([{ mob: 'stone statue', relationship: 'friend' }]);
+    e.alsoFight('stone statue', true);
+    e.useMonsters([{ mob: 'stone statue', relationship: 'avoid' }]);
+    expect(rec().relationship).toBe(4);
+    e.alsoFight('stone statue', false);
+    expect(rec().relationship).toBe(3);
     e.dispose();
   });
 });
