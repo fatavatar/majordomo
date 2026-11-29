@@ -32,8 +32,10 @@ export interface PartyRoster {
   leader: string | null;
   members: RosterMember[];
   /**
-   * Put a member back who has dropped out of the party. On by default.
-   * A member who sent `@forget` is left out (`forgotten`) until put back.
+   * Put a member back who has dropped out of the party, once they are
+   * standing with the leader: walking one there is only ever the card's
+   * Regroup, pressed. On by default. A member who sent `@forget` is left
+   * out (`forgotten`) until put back.
    */
   regroup: boolean;
   /**

@@ -11,7 +11,9 @@
  *
  * - **The leader is ours.** A member in the leader's room is invited; one of
  *   ours who is invited joins; one of ours somewhere else walks to the
- *   leader, and is invited on arrival.
+ *   leader, and is invited on arrival — but only when the card's Regroup is
+ *   pressed (2026-11-18): by itself Regroup sends nobody anywhere, and puts
+ *   back only whoever is already standing with the leader.
  * - **The leader is not ours.** One of ours standing with the leader asks
  *   for an invitation (`@invite`, which MegaMUD answers). Accepting it is
  *   MegaMUD's own *Join When Invited*, granted to that leader on the
@@ -331,8 +333,7 @@ export class PartyKeeper {
    * A Muster's `sys goto` sent (2026-10-27): the teleport always takes the
    * party apart, so for `forMs` it is put back together whatever Regroup's
    * switch says — invited and joined as each member lands with the leader,
-   * and nobody walked, since where everybody stands is only known once they
-   * have landed. What was tried before the teleport is tried again at once.
+   * and nobody walked, as Regroup by itself never does. What was tried before the teleport is tried again at once.
    */
   reform(roster: PartyRoster, forMs: number): void {
     const now = this.options.now?.() ?? Date.now();
@@ -350,10 +351,14 @@ export class PartyKeeper {
       const reform = until !== undefined && now < until;
       if (until !== undefined && !reform) this.reforming.delete(roster.id);
       const ours = oursOn(roster.realm);
+      /*
+       * Nobody is walked by itself (2026-11-18): a member who has dropped
+       * out somewhere else stays put until the player presses Regroup
+       * (`now`). Skinny or Fatty, relogged elsewhere or left behind, set off
+       * across the realm to the leader with nobody having asked.
+       */
       const acts = [
-        ...(reform
-          ? regroupActs(roster, ours, true).filter((act) => act.act !== 'walk')
-          : regroupActs(roster, ours)),
+        ...regroupActs(roster, ours, reform).filter((act) => act.act !== 'walk'),
         ...rankActs(roster, ours)
       ];
       for (const act of acts) {

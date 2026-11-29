@@ -297,6 +297,26 @@ describe('the keeper', () => {
     expect(ran.map((act) => act.act)).toEqual(['invite', 'invite']);
   });
 
+  it('walks nobody by itself, only when Regroup is pressed', () => {
+    const ran: RegroupAct[] = [];
+    const keeper = new PartyKeeper({
+      againMs: () => 20_000,
+      run: (act) => {
+        ran.push(act);
+        return true;
+      },
+      now: () => 0
+    });
+    const ours = [
+      kept('Fatty', { room: 9, party: [member('Fatty')] }),
+      kept('Skinny', { room: 3 })
+    ];
+    keeper.check([roster()], () => ours);
+    expect(ran).toEqual([]);
+    expect(keeper.now(roster(), ours)).toBe(1);
+    expect(ran).toEqual([{ session: 'skinny', act: 'walk', leader: 'Fatty', to: '1/9' }]);
+  });
+
   it('puts the party back after a sys goto whatever the switch says, walking nobody, for a while', () => {
     let now = 0;
     const ran: RegroupAct[] = [];
