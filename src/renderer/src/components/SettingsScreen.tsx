@@ -2203,8 +2203,9 @@ export default function SettingsScreen({
    * imported from MegaMUD) — a table may name one the realm data spells
    * differently, or only part of a name, and a row about it is still one to
    * offer. Asked by the realm the form names, so a changed realm re-asks.
+   * Whole rows: what they switch on shows through the character's own.
    */
-  const [tabled, setTabled] = useState<string[]>([]);
+  const [tabled, setTabled] = useState<MonsterRule[]>([]);
   /*
    * The realm's ward rules (an item whose use casts the spell that stops a
    * room's effect), drawn under the switch that obeys them. Empty where no
@@ -2232,7 +2233,7 @@ export default function SettingsScreen({
     }
     let stale = false;
     void loadMonsters(realmName).then(
-      (table) => void (stale || setTabled(table.monsters.map((row) => row.mob))),
+      (table) => void (stale || setTabled(table.monsters)),
       () => void (stale || setTabled([]))
     );
     return () => {
@@ -2243,7 +2244,7 @@ export default function SettingsScreen({
   const monsterNames = useMemo(() => {
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const name of [...mobs, ...tabled]) {
+    for (const name of [...mobs, ...tabled.map((row) => row.mob)]) {
       const key = name.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
@@ -3296,6 +3297,7 @@ export default function SettingsScreen({
                           <MonsterRuleList
                             addLabel={t('settings.monsters.add')}
                             emptyText={t('settings.combat.monsterRowsNone')}
+                            beneath={tabled}
                             known={monsterNames}
                             namePrefix="character-monster"
                             spells={names.spells}
