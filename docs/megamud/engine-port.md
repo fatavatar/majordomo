@@ -177,8 +177,11 @@ MageryLVL`; a race's experience is its `ExpTable`;
     shop's list price.
 
   The player's choices come from the realm's tables: `monsters.yaml`,
-  `items.yaml` (MegaMUD's item details) and `messages.yaml`, the last two
-  also put on a running engine when edited. Over the realm's tables go the
+  `items.yaml` (MegaMUD's item details) and `messages.yaml`, all three
+  also put on a running engine when edited. An edit to a monster or item
+  row first takes the last table off the records (`RecordLayer`), so a
+  switch turned off, a spell cleared or a row removed goes back to the
+  record's own value, not the last row's. Over the realm's tables go the
   options file's and then the character's own rows, field by field:
   `combat.monsters` and `loot.itemDetails` (the Item Details list beside
   Auto-Looting). A character's own MegaMUD
