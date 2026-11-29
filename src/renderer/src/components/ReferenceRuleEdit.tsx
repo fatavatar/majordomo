@@ -182,6 +182,7 @@ export function MonsterRuleEdit({
       refusal={row.refusal}
     >
       <MonsterRuleEditor
+        beneath={realm}
         draft={draft}
         named={false}
         namePrefix="reference-monster"
@@ -207,6 +208,7 @@ export function ItemRuleEdit({ name, store, onDone }: EditProps<ItemRule>): Reac
       refusal={row.refusal}
     >
       <ItemRuleEditor
+        beneath={realm}
         draft={draft}
         named={false}
         namePrefix="reference-item"

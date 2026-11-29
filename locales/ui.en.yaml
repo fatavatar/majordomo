@@ -4486,6 +4486,8 @@ settings:
       many: '{count} items'
       one: '1 item'
     duplicate: '{item} already has a row; edit that one.'
+    flagFromRealm: "The realm's table says so. Press to say otherwise for this character."
+    flagOff: '{flag}: off'
     flags:
       backstab: Can use to backstab
       buy: Auto-buy
@@ -4585,6 +4587,8 @@ settings:
       many: '{count} monsters'
       one: '1 monster'
     duplicate: '{mob} already has a row; edit that one.'
+    flagFromRealm: "The realm's table says so. Press to say otherwise for this character."
+    flagOff: '{flag}: off'
     flags:
       noBackstab: Don't backstab
       notHostile: Not hostile

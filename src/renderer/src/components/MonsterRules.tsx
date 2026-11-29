@@ -17,6 +17,7 @@ import Icon from './Icon';
 import NameCombo from './NameCombo';
 import type { Offer } from '../lib/settingsNames';
 import { t } from '../lib/i18n';
+import { flagOn, flagPressed } from '../lib/ruleFlags';
 import type { MobPriorityBand } from '@shared/config';
 import {
   RELATIONSHIPS,
@@ -24,6 +25,7 @@ import {
   type MonsterRule,
   type MonsterSpell
 } from '@shared/monsterRules';
+import { mobKey } from '@shared/world';
 
 /** How many rows are drawn at once. The search narrows the rest. */
 const SHOWN = 50;
@@ -92,6 +94,8 @@ export interface MonsterRuleListProps {
   known?: readonly string[];
   /** Spells to suggest for a row's attack spells (`MonsterRuleEditorProps.spells`). */
   spells?: Offer;
+  /** The realm's rows these are laid over, whose switches show through (`ruleFlags.ts`). */
+  beneath?: readonly MonsterRule[];
 }
 
 export function MonsterRuleList({
@@ -101,7 +105,8 @@ export function MonsterRuleList({
   addLabel,
   emptyText,
   known = [],
-  spells
+  spells,
+  beneath = []
 }: MonsterRuleListProps): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -158,6 +163,7 @@ export function MonsterRuleList({
   const editor =
     editing === null ? null : (
       <MonsterRuleEditor
+        beneath={beneath.find((row) => mobKey(row.mob) === mobKey(editing.draft.mob)) ?? null}
         draft={editing.draft}
         known={known}
         spells={spells}
@@ -265,6 +271,8 @@ export interface MonsterRuleEditorProps {
   spells?: Offer;
   /** Draws the monster's name field; off where the row's monster is already chosen. */
   named?: boolean;
+  /** The realm's row this one is laid over, whose switches show through (`ruleFlags.ts`). */
+  beneath?: MonsterRule | null;
 }
 
 /**
@@ -281,7 +289,8 @@ export function MonsterRuleEditor({
   namePrefix,
   known = [],
   spells = { options: [] },
-  named = true
+  named = true,
+  beneath = null
 }: MonsterRuleEditorProps): React.JSX.Element {
   const patch = (change: Partial<MonsterRule>): void => onDraft({ ...draft, ...change });
 
@@ -391,13 +400,18 @@ export function MonsterRuleEditor({
       <div className="message-effects" role="group" aria-label={t('settings.monsters.flagsLabel')}>
         <span className="message-effects-label">{t('settings.monsters.flagsLabel')}</span>
         {FLAGS.map((flag) => {
-          const on = draft[flag] === true;
+          const realm = beneath?.[flag];
           return (
             <button
-              aria-pressed={on}
+              aria-pressed={flagOn(draft[flag], realm)}
               className="chip pick"
               key={flag}
-              onClick={() => setField(flag, on ? undefined : true)}
+              onClick={() => setField(flag, flagPressed(draft[flag], realm))}
+              title={
+                draft[flag] === undefined && realm !== undefined
+                  ? t('settings.monsters.flagFromRealm')
+                  : undefined
+              }
               type="button"
             >
               {flagLabel(flag)}
@@ -444,9 +458,11 @@ export function MonsterRuleChips({ row }: { row: MonsterRule }): React.JSX.Eleme
         </span>
       )}
       {row.priority !== undefined && <span className="chip quiet">{bandLabel(row.priority)}</span>}
-      {FLAGS.filter((flag) => row[flag] === true).map((flag) => (
+      {FLAGS.filter((flag) => row[flag] !== undefined).map((flag) => (
         <span className="chip quiet" key={flag}>
-          {flagLabel(flag)}
+          {row[flag] === true
+            ? flagLabel(flag)
+            : t('settings.monsters.flagOff', { flag: flagLabel(flag) })}
         </span>
       ))}
       {row.preAttack !== undefined && (

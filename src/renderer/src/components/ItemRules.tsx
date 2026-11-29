@@ -15,6 +15,7 @@ import FormField, { NumberField, TextField } from './FormField';
 import NameCombo from './NameCombo';
 import Icon from './Icon';
 import { t } from '../lib/i18n';
+import { flagOn, flagPressed } from '../lib/ruleFlags';
 import { ITEM_FLAGS, itemKey, type ItemFlag, type ItemRule } from '@shared/itemRules';
 
 /** How many rows are drawn at once. The search narrows the rest. */
@@ -220,6 +221,8 @@ export interface ItemRuleEditorProps {
   named?: boolean;
   /** Item names to suggest as the name is typed; none still takes any name. */
   known?: readonly string[];
+  /** The realm's row this one is laid over, whose switches show through (`ruleFlags.ts`). */
+  beneath?: ItemRule | null;
 }
 
 /**
@@ -235,7 +238,8 @@ export function ItemRuleEditor({
   removeLabel,
   namePrefix,
   named = true,
-  known = []
+  known = [],
+  beneath = null
 }: ItemRuleEditorProps): React.JSX.Element {
   /** Sets or clears one optional field; `undefined` removes the key outright. */
   const setField = <K extends keyof ItemRule>(key: K, value: ItemRule[K] | undefined): void => {
@@ -292,13 +296,18 @@ export function ItemRuleEditor({
       <div className="message-effects" role="group" aria-label={t('settings.items.flagsLabel')}>
         <span className="message-effects-label">{t('settings.items.flagsLabel')}</span>
         {ITEM_FLAGS.map((flag) => {
-          const on = draft[flag] === true;
+          const realm = beneath?.[flag];
           return (
             <button
-              aria-pressed={on}
+              aria-pressed={flagOn(draft[flag], realm)}
               className="chip pick"
               key={flag}
-              onClick={() => setField(flag, on ? undefined : true)}
+              onClick={() => setField(flag, flagPressed(draft[flag], realm))}
+              title={
+                draft[flag] === undefined && realm !== undefined
+                  ? t('settings.items.flagFromRealm')
+                  : undefined
+              }
               type="button"
             >
               {flagLabel(flag)}
@@ -333,9 +342,11 @@ export function ItemRuleEditor({
 export function ItemRuleChips({ row }: { row: ItemRule }): React.JSX.Element {
   return (
     <span className="message-chips">
-      {ITEM_FLAGS.filter((flag) => row[flag] === true).map((flag) => (
+      {ITEM_FLAGS.filter((flag) => row[flag] !== undefined).map((flag) => (
         <span className="chip quiet" key={flag}>
-          {flagLabel(flag)}
+          {row[flag] === true
+            ? flagLabel(flag)
+            : t('settings.items.flagOff', { flag: flagLabel(flag) })}
         </span>
       ))}
       {row.keep !== undefined && (
