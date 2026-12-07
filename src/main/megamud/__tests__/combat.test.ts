@@ -539,3 +539,50 @@ describe("the MUD op's escape (0x40dc20)", () => {
     expect(out.sent).toEqual(['soot\r']);
   });
 });
+
+/* Archer among the rakshasha guards (2026-12-04): his post-rest `eq firestone` went unanswered, and in a party fight the six quiet seconds never came. */
+describe('an unanswered equip', () => {
+  function waiting() {
+    const r = fighter([]);
+    const { s } = r;
+    s.active = 1;
+    s.state = State.Nothing;
+    s.lookDue = 0;
+    s.lineFlags |= LineFlag.Prompted;
+    s.equipsPending = 1;
+    return r;
+  }
+
+  it('holds the scheduler while the realm may yet answer it', () => {
+    const { s, out } = waiting();
+    s.now = 100;
+    expect(schedule(s)).toBe(false);
+    s.now = 100 + s.Comms_LagWait + 5;
+    expect(schedule(s)).toBe(false);
+    expect(out.sent).toEqual([]);
+    expect(s.equipsPending).toBe(1);
+  });
+
+  it('is given up on in the six-second silence’s time, quiet or not', () => {
+    const { s, out } = waiting();
+    s.now = 100;
+    schedule(s);
+    s.now = 100 + s.Comms_LagWait + 6;
+    expect(schedule(s)).toBe(true);
+    expect(s.equipsPending).toBe(0);
+    expect(out.sent).not.toEqual([]);
+  });
+
+  it('waits afresh once one of several is answered', () => {
+    const { s } = waiting();
+    s.equipsPending = 2;
+    s.now = 100;
+    schedule(s);
+    s.now = 100 + s.Comms_LagWait + 4;
+    s.equipsPending = 1;
+    expect(schedule(s)).toBe(false);
+    s.now = 100 + s.Comms_LagWait + 8;
+    expect(schedule(s)).toBe(false);
+    expect(s.equipsPending).toBe(1);
+  });
+});

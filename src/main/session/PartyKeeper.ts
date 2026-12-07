@@ -370,3 +370,51 @@ export class PartyKeeper {
     }
   }
 }
+
+/** What Disband has one of ours do: tell a member `@forget`, then break up or leave. */
+export type DisbandAct =
+  | { session: SessionId; act: 'forget'; name: string }
+  | { session: SessionId; act: 'disband' }
+  | { session: SessionId; act: 'leave' };
+
+/**
+ * Disband, pressed (2026-12-07): the leader's `disband party` where the
+ * leader is ours and in the game, else each of ours in the party leaves.
+ * Before either, everybody in the party who is not ours here is told
+ * `@forget`: MegaMUD's own word for "leave me out" (`remote.ts`). A
+ * character of ours played by another client, whose roster this client
+ * cannot reach, otherwise put the party straight back together. Fatty
+ * disbanded on dev2, and Bowel, played on develop, asked him for an
+ * invitation within a fifth of a second and was let back in. That client
+ * takes a leader's `@forget` as its party disbanded, and a member's as the
+ * member left out, as it always has.
+ */
+export function disbandActs(roster: PartyRoster, ours: readonly KeptMember[]): DisbandAct[] {
+  const mine = ours.filter(
+    (m) =>
+      m.character.name !== null &&
+      roster.members.some((kept) => sameName(kept.name, m.character.name!))
+  );
+  const leader =
+    roster.leader === null
+      ? null
+      : (mine.find((m) => sameName(m.character.name!, roster.leader!)) ?? null);
+  if (leader !== null && leader.inGame) {
+    const acts: DisbandAct[] = leader.character.party.members
+      .filter(
+        (m) => !m.invited && !sameName(m.name, roster.leader!) && ourOf(mine, m.name) === null
+      )
+      .map((m) => ({ session: leader.session, act: 'forget', name: m.name }));
+    acts.push({ session: leader.session, act: 'disband' });
+    return acts;
+  }
+  const acts: DisbandAct[] = [];
+  for (const member of mine) {
+    if (!member.inGame || member.character.party.members.length === 0) continue;
+    const following = member.character.party.following;
+    if (following !== null && ourOf(mine, following) === null)
+      acts.push({ session: member.session, act: 'forget', name: following });
+    acts.push({ session: member.session, act: 'leave' });
+  }
+  return acts;
+}

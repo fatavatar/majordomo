@@ -134,6 +134,9 @@ export class StateFields extends SettingsFields {
   multiAttacking = 0;
   /** 0xa5f8: equips and removes sent and not yet answered. */
   equipsPending = 0;
+  /** Ours (2026-12-06): `equipsPending` as the scheduler last saw it, and since when (`now`) it has stood there. */
+  equipsSeen = 0;
+  equipsSeenSince = 0;
   /** 0xa62c: drain casts (the alternate spell, while draining) this fight. */
   drainCasts = 0;
   /** 0xb0fc: the weapon had no effect on the target this fight. */

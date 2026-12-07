@@ -504,6 +504,27 @@ the terminal's reset (`0x418280`).
   Fatty never looked, so he never fought. Such a blow now looks at the room
   on the same terms as a blow at this character (`unseenAttacker` in
   `combat/blows.ts`). Whatever the room then shows is fought as usual.
+- **A fumbled command of the engine's is sent again** (2026-12-04). When
+  confusion makes the realm throw a command away unread (`You fumble in
+confusion!`), megamud.exe leaves what it was waiting on to the silences:
+  an equip it counted (`equipsPending`) is let go only by six quiet seconds
+  (`listingTimedOut`, `0x40aae0`). A party in a fight is never that quiet,
+  because a round lands every five seconds. Archer's post-rest `eq firestone`
+  was fumbled among rakshasha guards, and his scheduler stopped at its equip
+  check, casting nothing for the rest of the hunt while Skinny fought on.
+  The session now puts the engine's own command back after the realm's
+  fumble delay, as it does the queue's (`resendMegaFumble` in
+  `SessionManager`, `MegaEngine.resend`). The resend goes out past `send`, so
+  the first send's count still stands and the answer to the second settles
+  it. A line the player wrote is never sent again. Nor is a command the
+  engine has already sent again itself.
+- **An unanswered equip is given up on, quiet or not** (2026-12-06). The
+  resend above covers a fumble, but any equip the realm never answers would
+  hold the scheduler the same way. The scheduler now notes when
+  `equipsPending` last changed (`equipsSeen`, `equipsSeenSince`). If it has
+  stood above nought for the six-second silence's time (LagWait + 6), it is
+  set back to nought there, as `listingTimedOut` would have done in a quiet
+  room, and the scheduler goes on.
 - **What is fought is the relationship, never Not hostile** (asked for
   2026-11-29). MegaMUD counts a not-hostile enemy as one to fight only with
   the Combat tab's _Attack Non-Hostiles_ on (`0x472830`'s `alsoNeutral`).

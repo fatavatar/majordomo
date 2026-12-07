@@ -2621,6 +2621,14 @@ export class SessionManager {
   private megaLine = '';
   /** Lines the engine is about to send that the player wrote (`ownCommand`), in order. */
   private megaOwn: string[] = [];
+  /**
+   * Ours (2026-12-04): the engine's own commands lately sent, for a fumble to
+   * put back (`resendMegaFumble`), as the queue keeps its own (`resendLast`).
+   * The player's lines the engine sends for them are not here.
+   */
+  private megaSent: Array<{ command: string; at: number }> = [];
+  /** A fumbled command of the engine's, waiting out the realm's fumble delay. */
+  private megaResendTimers = new Set<NodeJS.Timeout>();
   /** The question MegaMUD is waiting on the player for, if any. See `megaAsk`. */
   private megaQuestion: string | null = null;
   /** The question the player said yes to, for the engine to be told when it asks again. */
@@ -3378,6 +3386,7 @@ export class SessionManager {
     }
     this.megaLine = '';
     this.megaOwn = [];
+    this.forgetMegaSent();
     this.megaHeld = '';
     this.megaQuestion = null;
     this.megaAgreed = null;
@@ -3609,6 +3618,7 @@ export class SessionManager {
         const at = this.megaOwn.indexOf(command);
         const own = at !== -1;
         if (own) this.megaOwn.splice(0, at + 1);
+        else this.keepMegaSent(command);
         this.noteSent(command, own ? 'user' : 'automation');
       } else {
         this.tracker.observeReread();
@@ -3616,6 +3626,50 @@ export class SessionManager {
       this.link.noteSent();
     }
     this.client.send(text);
+  }
+
+  /** An engine command just sent; anything too old to be what a fumble names is let go. */
+  private keepMegaSent(command: string): void {
+    const now = Date.now();
+    const oldest = now - this.automationConfig.pacing.ackTimeoutMs;
+    this.megaSent = this.megaSent.filter((entry) => entry.at >= oldest);
+    this.megaSent.push({ command, at: now });
+  }
+
+  /**
+   * Ours (2026-12-04): a command of the engine's that the realm threw away
+   * unread, put back after the realm's own fumble delay, on the terms the
+   * queue's `resendLast` puts back its own: only what the engine itself sent
+   * (never the player's line), the newest match for the echo, and one resend
+   * per fumble. If the engine has sent it again itself by then, as it does
+   * when a fumble row of the realm's message table ends the action, it is
+   * not sent a third time. Returns whether one is coming.
+   */
+  private resendMegaFumble(command: string | null): boolean {
+    if (command === null || this.mega === null) return false;
+    const now = Date.now();
+    const oldest = now - this.automationConfig.pacing.ackTimeoutMs;
+    this.megaSent = this.megaSent.filter((entry) => entry.at >= oldest);
+    const wanted = command.trim().toLowerCase();
+    const at = this.megaSent.map((entry) => entry.command.toLowerCase()).lastIndexOf(wanted);
+    if (at === -1) return false;
+    const line = this.megaSent.splice(at, 1)[0]!.command;
+    const timer = setTimeout(() => {
+      this.megaResendTimers.delete(timer);
+      const again = this.megaSent.some(
+        (entry) => entry.at > now && entry.command.toLowerCase() === wanted
+      );
+      if (!again && this.client.connected) this.mega?.resend(line);
+    }, tuning().queue.fumbleRetryMs);
+    this.megaResendTimers.add(timer);
+    return true;
+  }
+
+  /** The engine's recent commands and any resend still to go, dropped with the engine. */
+  private forgetMegaSent(): void {
+    for (const timer of this.megaResendTimers) clearTimeout(timer);
+    this.megaResendTimers.clear();
+    this.megaSent = [];
   }
 
   /** The engine's writes held behind a half-typed line, sent now. */
@@ -3878,6 +3932,7 @@ export class SessionManager {
     this.stats.dispose();
     if (this.megaHeldTimer !== null) clearTimeout(this.megaHeldTimer);
     if (this.megaSheetTimer !== null) clearTimeout(this.megaSheetTimer);
+    this.forgetMegaSent();
     this.mega?.dispose();
     this.mega = null;
     this.clearFollowerWaitLimit();
@@ -4286,10 +4341,11 @@ export class SessionManager {
        * sentence names nothing, and it is what makes this apply to what the
        * queue sent and not to a keystroke: the resend is refused unless the
        * fumbled command is one the queue itself sent, a talk-box line's
-       * included.
+       * included. The engine's own commands are put back the same way
+       * (`resendMegaFumble`).
        */
       this.tracker.noteFumbled(this.answering);
-      if (this.queue.resendLast(this.answering)) {
+      if (this.queue.resendLast(this.answering) || this.resendMegaFumble(this.answering)) {
         this.sink.notice(t('automation.queue.fumbledResend', { command: this.answering ?? '' }));
       }
     }

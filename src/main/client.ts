@@ -55,6 +55,7 @@ import { DestinationBook, type RealmDestinations } from './world/DestinationBook
 import { MovementBook } from './session/MovementBook';
 import { PartyBook } from './session/PartyBook';
 import {
+  disbandActs,
   musterActs,
   PartyKeeper,
   type KeptMember,
@@ -713,34 +714,64 @@ function keepFormedParty(id: SessionId): void {
 }
 
 /**
- * A roster's party broken up in the realm: the leader's `disband party` where the
- * leader is ours and in the game, else each of ours in it leaves. Its members
- * of ours are kept from being given a roster again until it is gone.
+ * A roster's party broken up in the realm (`disbandActs`): everybody in it
+ * not ours here told `@forget` first, then the leader's `disband party` where
+ * the leader is ours and in the game, else each of ours in it leaves. Its
+ * members of ours are kept from being given a roster again until it is gone.
  */
 function disband(roster: PartyRoster): void {
-  const ours = keptOn(roster.realm).filter(
-    (member) =>
+  keepDisbanded(roster);
+  for (const act of disbandActs(roster, keptOn(roster.realm))) {
+    const manager = host?.get(act.session)?.manager;
+    const name = manager?.character.name ?? '';
+    if (act.act === 'forget')
+      manager?.partyCommand(
+        `/${act.name} @forget`,
+        t('session.party.disbandForget', { name: act.name })
+      );
+    else if (act.act === 'disband')
+      manager?.partyCommand('disband party', t('session.party.disband'));
+    else manager?.partyCommand('leave', t('session.party.disbandLeave', { name }));
+  }
+}
+
+/** The roster's members of ours, kept from being given a roster again until their party is gone. */
+function keepDisbanded(roster: PartyRoster): void {
+  for (const member of keptOn(roster.realm))
+    if (
       member.character.name !== null &&
       roster.members.some((kept) => sameName(kept.name, member.character.name!))
-  );
-  for (const member of ours)
-    disbanded.add(`${roster.realm}|${member.character.name!.toLowerCase()}`);
-  const leader =
-    roster.leader === null
+    )
+      disbanded.add(`${roster.realm}|${member.character.name.toLowerCase()}`);
+}
+
+/**
+ * `@forget` said to one of ours by `name` (`remote.ts`). From the leader of
+ * a roster it is on, the party was disbanded by another client (2026-12-07,
+ * `disbandActs`), and the roster is forgotten here as it was there. From
+ * anybody else, they are left out of the roster's regrouping, as before.
+ */
+function partyForgot(id: SessionId, name: string): void {
+  if (!parties) return;
+  const realm = labelOf(id).server;
+  const me = host?.get(id)?.manager.character.name ?? null;
+  const led =
+    me === null || sameName(me, name)
       ? undefined
-      : ours.find((member) => sameName(member.character.name!, roster.leader!));
-  if (leader !== undefined && leader.inGame) {
-    host?.get(leader.session)?.manager.partyCommand('disband party', t('session.party.disband'));
+      : parties.all.find(
+          (roster) =>
+            roster.realm === realm &&
+            roster.leader !== null &&
+            sameName(roster.leader, name) &&
+            roster.members.some((member) => sameName(member.name, me))
+        );
+  if (led === undefined) {
+    parties.forget(realm, name);
     return;
   }
-  for (const member of ours)
-    if (member.inGame && member.character.party.members.length > 0)
-      host
-        ?.get(member.session)
-        ?.manager.partyCommand(
-          'leave',
-          t('session.party.disbandLeave', { name: member.character.name! })
-        );
+  keepDisbanded(led);
+  parties.remove(led.id);
+  announce('party', t('session.party.leaderDisbanded', { leader: name }), 'log');
 }
 
 /** One Regroup act, carried out by the character it names. Whether it was taken. */
@@ -2377,7 +2408,7 @@ function createHost(): SessionHost {
       keepFormedParty(id);
       partyKeeper.check(parties.all, keptOn);
     },
-    partyForgot: (id, name) => parties?.forget(labelOf(id).server, name),
+    partyForgot,
     partyAlreadyDone,
     logDirectory,
     toAttached: (channel, message) => windows.toAttached(channel, message),

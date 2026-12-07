@@ -4974,6 +4974,8 @@ session:
     regroupLeave: 'Regroup: {name} leaves the party it follows, for the leader the Party card names.'
     disband: 'Disband: breaking up the party; its roster is forgotten.'
     disbandLeave: 'Disband: {name} leaves the party; its roster is forgotten.'
+    disbandForget: 'Disband: telling {name} @forget, so that no client puts the party back together.'
+    leaderDisbanded: '{leader} disbanded the party from another client; its roster is forgotten here too.'
     regroupRank: 'Regroup: taking the {rank} rank the Party card gives.'
     regroupWalkRefused: 'Regroup could not walk to {leader}: {refused}'
     fanReason: 'Party card: {command}'
