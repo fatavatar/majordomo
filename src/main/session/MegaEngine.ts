@@ -1704,6 +1704,22 @@ export class MegaEngine {
     });
   }
 
+  /**
+   * Ours (2026-12-04): a line of the engine's sent again as it was, because
+   * the realm threw it away unread (`You fumble in confusion!`). It is written
+   * past `send`, so MegaMUD's bookkeeping for the first send (`equipsPending`,
+   * `waitPrompt`) is not counted twice. The answer to this one answers that.
+   * megamud.exe leaves an equip that was never answered to the six-second
+   * silence (`listingTimedOut`), and a party in a fight is never that quiet:
+   * a round lands every five. Archer's post-rest `eq firestone` was fumbled
+   * among rakshasha guards, and his scheduler stopped at its equip check for
+   * the rest of the hunt, casting nothing while Skinny fought on.
+   */
+  resend(line: string): void {
+    if (this.disposed) return;
+    this.write(`${line}\r`);
+  }
+
   /** A command the player typed. */
   typed(command: string): void {
     this.playerSent();

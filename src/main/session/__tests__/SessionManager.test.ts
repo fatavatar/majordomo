@@ -16,7 +16,7 @@ import {
 } from '../SessionManager';
 import type { MegaEngine, MegaEngineHost } from '../MegaEngine';
 import type { ResumableMovement } from '../MovementBook';
-import { pendingPump } from '../../megamud/script/send';
+import { noteCommands, pendingPump, send } from '../../megamud/script/send';
 import { NO_LOOP, type Loop, type LoopProgress } from '../../../shared/loops';
 import { IDLE_WALK, type WalkProgress } from '../../../shared/walk';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
@@ -1977,6 +1977,74 @@ describe('a command this realm has no word for', () => {
     manager.queue.enqueue({ command: 'e', priority: 'movement' });
     await new Promise((resolve) => setTimeout(resolve, 25));
 
+    socket.write('[HP=134/MA=24]:bank' + PROMPT_REPAINT);
+    socket.write('You fumble in confusion!\r\n');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(notices.some((line) => line.includes('threw away'))).toBe(false);
+  });
+
+  /*
+   * The engine's own, too (2026-12-04). Archer's post-rest `eq firestone` was
+   * fumbled in a fight; the equip MegaMUD counted was never answered, and
+   * nothing but six quiet seconds clears it, so his scheduler stood at its
+   * equip check for the rest of the hunt. Sent again past MegaMUD's own
+   * bookkeeping, the answer to the second is the answer it waits on.
+   */
+  it('sends the engine’s own command again when the realm throws it away', async () => {
+    const { sink, notices } = collect();
+    manager = new SessionManager(sink);
+    manager.useMegaMud({
+      settings: defaultSettings(),
+      data: { monsters: [], items: [], spells: [] },
+      grants: {}
+    });
+    await manager.connect(dial());
+    const socket = await client();
+    const written: string[] = [];
+    socket.on('data', (chunk: Buffer) => written.push(chunk.toString('latin1')));
+    socket.write('[HP=134/MA=24]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.phase === 'in-game');
+    const s = (manager as unknown as { mega: MegaEngine }).mega.s;
+    s.inGame = 1;
+
+    noteCommands(s, 'eq firestone');
+    send(s, 'eq firestone\r');
+    expect(s.equipsPending).toBe(1);
+    const sent = () =>
+      written
+        .join('')
+        .split('\r')
+        .filter((line) => line.trim() === 'eq firestone');
+    await until(() => sent().length === 1);
+
+    socket.write('[HP=134/MA=24]:eq firestone' + PROMPT_REPAINT);
+    socket.write('You fumble in confusion!\r\n');
+    await until(() =>
+      notices.includes(t('automation.queue.fumbledResend', { command: 'eq firestone' }))
+    );
+    await until(() => sent().length === 2);
+    // Counted once, for the one answer still to come.
+    expect(s.equipsPending).toBe(1);
+  });
+
+  /* Not the player's line the engine sent for them (a timed event's): that is theirs. */
+  it('does not send the player’s own line through the engine again', async () => {
+    const { sink, notices } = collect();
+    manager = new SessionManager(sink);
+    manager.useMegaMud({
+      settings: defaultSettings(),
+      data: { monsters: [], items: [], spells: [] },
+      grants: {}
+    });
+    await manager.connect(dial());
+    const socket = await client();
+    socket.write('[HP=134/MA=24]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.phase === 'in-game');
+    const host = (manager as unknown as { mega: { host: MegaEngineHost } }).mega.host;
+
+    host.ownCommand!('bank\r');
+    host.write('bank\r');
     socket.write('[HP=134/MA=24]:bank' + PROMPT_REPAINT);
     socket.write('You fumble in confusion!\r\n');
     await new Promise((resolve) => setTimeout(resolve, 50));

@@ -102,6 +102,10 @@ function lookAgain(s: Session, step: number, what: string, setLooking: boolean):
 
 export function schedule(s: Session): boolean {
   s.lineRunChecked = 0;
+  if (s.equipsPending !== s.equipsSeen) {
+    s.equipsSeen = s.equipsPending;
+    s.equipsSeenSince = s.now;
+  }
   if (s.inGame === 0) return false;
   if (s.online === 0) goOnline(s, 1);
   if ((s.lineFlags & LineFlag.Prompted) === 0) return false;
@@ -165,7 +169,20 @@ export function schedule(s: Session): boolean {
     return lookAgain(s, 8, 'Re-displaying room', true);
   }
   if (foesHere(s) === 0 && !fightClear(s)) combatOff(s);
-  if (s.equipsPending > 0) return false;
+  if (s.equipsPending > 0) {
+    /*
+     * Ours (2026-12-06): an equip the realm has not answered in the
+     * six-second silence's time is given up on, quiet or not. megamud.exe
+     * waits for the silence itself (`listingTimedOut`), and a party in a
+     * fight is never that quiet: a round lands every five seconds. Archer's
+     * post-rest `eq firestone` went unanswered among rakshasha guards, and
+     * he cast, sneaked and listed nothing for the rest of the hunt.
+     */
+    if (s.now - s.equipsSeenSince < s.Comms_LagWait + 6) return false;
+    if (s.debug !== 0) s.host.trace('{eq-x}');
+    s.equipsPending = 0;
+    s.equipsSeen = 0;
+  }
   if (s.healthFirst !== 0 && enemiesHere(s, 0) === 0) {
     /*
      * The blessings, heals and cures (D22 to D26) before the rest, where
