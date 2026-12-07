@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_CHARACTER, type CharacterState, type PartyMember } from '../../../shared/character';
 import type { PartyRoster } from '../../../shared/partyRoster';
 import {
+  disbandActs,
   fanOutActs,
   musterActs,
   PartyKeeper,
@@ -463,5 +464,42 @@ describe('Regroup, pressed', () => {
     keeper.check([roster()], () => ours);
     expect(keeper.now(roster({ regroup: false }), ours)).toBe(1);
     expect(ran).toHaveLength(2);
+  });
+});
+
+/* Fatty disbanded on dev2, and Bowel, played on develop, was back in the party within a fifth of a second (2026-12-06). */
+describe('Disband', () => {
+  it('tells the members not ours here @forget, then the leader disbands', () => {
+    const fatty = kept('Fatty', {
+      party: [member('Fatty'), member('Skinny'), member('Bowel'), member('Archer', true)]
+    });
+    const party = roster({
+      members: ['Fatty', 'Skinny', 'Bowel', 'Archer'].map((name) => ({ name, rank: null }))
+    });
+    expect(disbandActs(party, [fatty, kept('Skinny', { following: 'Fatty' })])).toEqual([
+      { session: 'fatty', act: 'forget', name: 'Bowel' },
+      { session: 'fatty', act: 'disband' }
+    ]);
+  });
+
+  it('has each of ours tell a leader not ours here @forget, then leave', () => {
+    const party = roster({ leader: 'Bowel' });
+    const skinny = kept('Skinny', {
+      party: [member('Bowel'), member('Skinny')],
+      following: 'Bowel'
+    });
+    expect(disbandActs(party, [skinny, kept('healbot')])).toEqual([
+      { session: 'skinny', act: 'forget', name: 'Bowel' },
+      { session: 'skinny', act: 'leave' }
+    ]);
+  });
+
+  it('has a leader of ours out of the game leave it to the members', () => {
+    const fatty = kept('Fatty', { inGame: false });
+    const skinny = kept('Skinny', {
+      party: [member('Fatty'), member('Skinny')],
+      following: 'Fatty'
+    });
+    expect(disbandActs(roster(), [fatty, skinny])).toEqual([{ session: 'skinny', act: 'leave' }]);
   });
 });
