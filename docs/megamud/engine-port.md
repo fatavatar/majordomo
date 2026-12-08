@@ -535,6 +535,13 @@ confusion!`), megamud.exe leaves what it was waiting on to the silences:
   by the relationship alone. _Attack Non-Hostiles_ is kept in the settings
   and decides nothing. And a monster to avoid holds back room spells as a
   friend does (`allAttackable`, `0x4749d0`), until it has attacked.
+- **An enemy is never Not hostile** (asked for 2026-12-08). Resting beside
+  a not-hostile enemy still let one stand unfought: Fatty, at 90%, rested
+  while the Angelic Demon he had made an enemy (the realm's rows mark it
+  passive: avoid, Not hostile) beat Skinny, since only a blow at this
+  character marks it as attacking. Making a monster an enemy now clears its
+  Not hostile (`ruleOnto`, `saved.ts`), as a quest's enemies always have, so
+  it is fought, ranked and kept from resting beside as any enemy is.
 
 ## Order of work
 
