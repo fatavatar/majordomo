@@ -66,6 +66,9 @@ app:
       No characters configured, so the settings screen is open on a new one. Ctrl/⌘ , reopens it; nothing
       connects until a character exists.
   profiles:
+    changedElsewhere:
+      "{name}'s settings were changed in another window since this one read them, so this change
+      was not saved. This window now shows what is on disk."
     fileGoneStillConnected:
       The file for "{id}" is gone, but the character is still connected. Disconnect to
       close it.

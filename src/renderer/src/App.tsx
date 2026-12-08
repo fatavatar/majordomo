@@ -6847,6 +6847,7 @@ export default function App() {
         loadMobNames={settingsApi.loadMobNames}
         revealProfiles={settingsApi.revealProfiles}
         saveProfile={settingsApi.saveProfile}
+        roster={profiles}
         megamudChoices={settingsApi.megamudChoices}
         megamudNames={settingsApi.megamudNames}
         saveGlobal={settingsApi.saveGlobal}

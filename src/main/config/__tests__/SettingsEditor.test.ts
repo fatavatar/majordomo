@@ -318,6 +318,30 @@ ui:
     // The only copy of whatever was in it is still there.
     expect(fs.readFileSync(file, 'utf8')).toBe('server: [unclosed\n');
   });
+
+  /*
+   * 2026-12-08: two browser tabs on Skinny's settings, one switching his
+   * MegaMUD profile, the other, still showing the old one, saving over it.
+   */
+  it('refuses a save made from a reading another window has written over', () => {
+    editor.saveProfile('vaelor', draft());
+    const revision = (): string =>
+      editor.snapshot().characters.find((c) => c.id === 'vaelor')!.revision;
+    const first = revision();
+    expect(editor.saveProfile('vaelor', draft({ accent: 'violet', revision: first }))).toEqual({
+      ok: true
+    });
+    const stale = editor.saveProfile('vaelor', draft({ accent: 'amber', revision: first }));
+    expect(stale.ok).toBe(false);
+    expect(read('vaelor')['accent']).toBe('violet');
+    const now = revision();
+    expect(now).not.toBe(first);
+    expect(editor.saveProfile('vaelor', draft({ accent: 'amber', revision: now }))).toEqual({
+      ok: true
+    });
+    // One that names no reading is written as before.
+    expect(editor.saveProfile('vaelor', draft({ accent: 'green' }))).toEqual({ ok: true });
+  });
 });
 
 /*

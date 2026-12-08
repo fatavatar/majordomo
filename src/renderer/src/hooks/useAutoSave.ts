@@ -30,7 +30,7 @@ import { tuning } from '../lib/tuning';
  */
 export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'refused';
 
-export interface AutoSave {
+export interface AutoSave<T = unknown> {
   state: SaveState;
   /** Why it was refused, if it was. Stays until the next save succeeds. */
   error: string | null;
@@ -40,6 +40,13 @@ export interface AutoSave {
    * renders.
    */
   flush(): void;
+  /**
+   * Takes `value` as what is on disk rather than as an edit: the form read
+   * again from a file another window wrote. Whatever was waiting to be saved
+   * goes with the form it was typed into; a refusal stays on screen. Stable
+   * across renders.
+   */
+  adopt(value: T): void;
 }
 
 export interface AutoSaveOptions<T> {
@@ -83,7 +90,7 @@ export function useAutoSave<T>({
   save,
   same,
   delayMs = tuning().autoSaveDelayMs
-}: AutoSaveOptions<T>): AutoSave {
+}: AutoSaveOptions<T>): AutoSave<T> {
   const [state, setState] = useState<SaveState>('idle');
   const [error, setError] = useState<string | null>(null);
 
@@ -290,5 +297,14 @@ export function useAutoSave<T>({
     run.current();
   });
 
-  return { state, error, flush: flush.current };
+  const adopt = useRef((value: T): void => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    dirty.current = false;
+    again.current = null;
+    written.current = value;
+    setState((was) => (was === 'pending' ? 'idle' : was));
+  });
+
+  return { state, error, flush: flush.current, adopt: adopt.current };
 }

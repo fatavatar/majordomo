@@ -510,6 +510,11 @@ export interface ProfileDraft {
    * leaves the file's alone.
    */
   megamud?: MegaSettings;
+  /**
+   * The file as the form read it (`ProfileEditable.revision`): the save is
+   * refused when the file has changed since. Absent saves regardless.
+   */
+  revision?: string;
 }
 
 /**
@@ -925,7 +930,8 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
     },
     rewrites: normalizeRewrites(value['rewrites']),
     // Parsed where it is written, over the file's own: see the field.
-    ...(isRecord(value['megamud']) ? { megamud: value['megamud'] as unknown as MegaSettings } : {})
+    ...(isRecord(value['megamud']) ? { megamud: value['megamud'] as unknown as MegaSettings } : {}),
+    ...(typeof value['revision'] === 'string' ? { revision: value['revision'].slice(0, 64) } : {})
   };
 }
 
