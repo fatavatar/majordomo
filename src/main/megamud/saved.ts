@@ -19,6 +19,7 @@ import type { Session } from './Session';
 import type { Alignment } from '../../shared/alignment';
 import type { MobPriorityBand } from '../../shared/config';
 import type { MonsterRule, Relationship } from '../../shared/monsterRules';
+import { itemKey } from '../../shared/itemRules';
 import { mobKey } from '../../shared/world';
 import type { PlayerFacts } from '../../shared/players';
 import type { LearnedItem } from '../world/MegaLearned';
@@ -208,8 +209,9 @@ export function loadedItem(name: string): ItemRec {
 
 /** An item learned before, put on the engine's list as the loader would have read it. */
 export function rememberItem(s: Session, item: LearnedItem): void {
-  const key = item.name.toLowerCase();
-  let rec = s.data.items.find((i) => i.name.toLowerCase() === key);
+  // Case and all, as MegaMUD finds an item (`itemKey`).
+  const key = itemKey(item.name);
+  let rec = s.data.items.find((i) => itemKey(i.name) === key);
   if (!rec) {
     rec = loadedItem(item.name);
     s.data.items.push(rec);

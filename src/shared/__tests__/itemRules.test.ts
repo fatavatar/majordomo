@@ -5,7 +5,9 @@ import {
   asItemTable,
   itemRuleForFile,
   itemSaysAnything,
-  mergeItemRules
+  itemSpeller,
+  mergeItemRules,
+  spelledItemRules
 } from '../itemRules';
 
 describe('item rows', () => {
@@ -13,11 +15,36 @@ describe('item rows', () => {
     expect(
       asItemRules([
         { item: '  Healing  Potion ', collect: true, keep: 5, most: 'ten', shop: '' },
-        { item: 'healing potion', discard: true },
+        { item: 'Healing Potion', discard: true },
         { item: '' },
         'rock'
       ])
-    ).toEqual([{ item: 'healing potion', collect: true, keep: 5 }]);
+    ).toEqual([{ item: 'Healing Potion', collect: true, keep: 5 }]);
+  });
+
+  // MudRev's `leather pants` (#22) and `Leather Pants` (#3262), 2026-12-09.
+  it('are two items for two cases', () => {
+    expect(
+      asItemRules([
+        { item: 'leather pants', sell: true },
+        { item: 'Leather Pants', keep: 1 }
+      ])
+    ).toEqual([
+      { item: 'leather pants', sell: true },
+      { item: 'Leather Pants', keep: 1 }
+    ]);
+  });
+
+  it('a row in lower case is spelled as the realm spells it, unless two items share it', () => {
+    const spell = itemSpeller(['Staff of the Undead', 'leather pants', 'Leather Pants']);
+    expect(spell('staff of the undead')).toBe('Staff of the Undead');
+    expect(spell('leather pants')).toBe('leather pants');
+    expect(spell('Leather Pants')).toBe('Leather Pants');
+    expect(spell('LEATHER PANTS')).toBe('LEATHER PANTS');
+    expect(spell('rope')).toBe('rope');
+    expect(spelledItemRules([{ item: 'staff of the undead', sell: true }], spell)).toEqual([
+      { item: 'Staff of the Undead', sell: true }
+    ]);
   });
 
   it('read a table with its source', () => {
@@ -48,7 +75,7 @@ describe('item rows', () => {
       mergeItemRules(
         [{ item: 'rope', buy: true, shop: 'Store', keep: 1 }],
         [
-          { item: 'Rope', keep: 3 },
+          { item: 'rope', keep: 3 },
           { item: 'torch', collect: true }
         ]
       )

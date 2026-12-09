@@ -80,9 +80,54 @@ export const EMPTY_ITEM_TABLE: ItemTable = { source: null, items: [] };
 /** What an import read, or why it wrote nothing. */
 export type ItemImport = { ok: true; count: number } | { ok: false; error: string };
 
-/** An item's name as rows are keyed: MegaMUD finds items without regard to case. */
+/**
+ * An item's name as rows are keyed: its spaces evened out, its case kept.
+ *
+ * Ours (2026-12-09): MegaMUD finds an item case and all (`sameItem`,
+ * `0x45a100`), and MudRev has eight names two items share but for case —
+ * `leather pants` (#22) and `Leather Pants` (#3262) among them. Folded, a row
+ * for one was put on the other, and the second of each pair had no engine
+ * record at all.
+ */
 export function itemKey(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return name.trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * The realm's spelling of an item name, from every name it has: the name
+ * itself when an item is spelled so; otherwise, when exactly one item is
+ * spelled so in some case, that one's; otherwise the name as it came.
+ *
+ * Every row was kept in lower case before 2026-12-09, and this is how such a
+ * row still names `Staff of the Undead`; `leather pants`, the lower-case one
+ * of a pair, stays the item spelled so.
+ */
+export function itemSpeller(names: Iterable<string>): (name: string) => string {
+  const exact = new Set<string>();
+  const folded = new Map<string, string | null>();
+  for (const name of names) {
+    const key = itemKey(name);
+    if (key.length === 0 || exact.has(key)) continue;
+    exact.add(key);
+    const fold = key.toLowerCase();
+    folded.set(fold, folded.has(fold) ? null : key);
+  }
+  return (name) => {
+    const key = itemKey(name);
+    if (exact.has(key)) return key;
+    return folded.get(key.toLowerCase()) ?? key;
+  };
+}
+
+/** Rows naming each item as `spell` spells it; a row already spelled so is kept as it is. */
+export function spelledItemRules(
+  rows: readonly ItemRule[],
+  spell: (name: string) => string
+): ItemRule[] {
+  return rows.map((row) => {
+    const item = spell(row.item);
+    return item === row.item ? row : { ...row, item };
+  });
 }
 
 /* ------------------------------------------------------------ reading */

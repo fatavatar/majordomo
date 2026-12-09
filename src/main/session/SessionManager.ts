@@ -19,7 +19,7 @@ import { MASKED_COMMAND } from '../../shared/automation';
 import type { AutomationSnapshot, SafetyDecision, SentCommand } from '../../shared/automation';
 import { LoginAutomator, type StandDown } from '../automation/LoginAutomator';
 import type { MessageTrigger } from '../../shared/messageTriggers';
-import { mergeItemRules, type ItemRule } from '../../shared/itemRules';
+import { mergeItemRules, spelledItemRules, type ItemRule } from '../../shared/itemRules';
 import { withRealmMonsters, type MonsterRule } from '../../shared/monsterRules';
 import { AutoKeys, type KeyedWay } from '../automation/AutoKeys';
 import { StatsReporter, type KeepKey } from '../stats/StatsReporter';
@@ -3530,7 +3530,13 @@ export class SessionManager {
 
   /** The realm's item table with this character's own rows laid over it, field by field. */
   private megaItems(): ItemRule[] {
-    return mergeItemRules(this.realmItems, this.automationConfig.loot.itemDetails);
+    // The realm's rows come spelled (`realmTablesFor`); the character's are spelled here.
+    const world = this.world;
+    const own = this.automationConfig.loot.itemDetails;
+    return mergeItemRules(
+      this.realmItems,
+      world === undefined ? own : spelledItemRules(own, (name) => world.spellItem(name))
+    );
   }
 
   /** Whether the MegaMUD engine runs this character. */

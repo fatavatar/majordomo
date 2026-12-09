@@ -242,11 +242,18 @@ export const ARMOUR_TYPE: Readonly<Record<number, string>> = {
  * button and the command come to disagree about whether an item is held.
  */
 export function bareName(name: string): string {
+  return bareSpelling(name).toLowerCase();
+}
+
+/**
+ * `bareName` with its case kept (2026-12-09): the realm spells `Leather Pants`
+ * (#3262) and `leather pants` (#22) apart, and so does MegaMUD.
+ */
+export function bareSpelling(name: string): string {
   return name
     .trim()
-    .toLowerCase()
     .replace(/\s*\([^()]*\)\s*$/, '')
-    .replace(/^(?:an?|the|some)\s+/, '')
+    .replace(/^(?:an?|the|some)\s+/i, '')
     .trim();
 }
 

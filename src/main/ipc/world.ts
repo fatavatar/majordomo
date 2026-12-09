@@ -336,7 +336,7 @@ export function registerWorldIpc(transport: Transport, ctx: IpcContext): void {
     if (typeof session !== 'string') return { realm: [], own: [] };
     return {
       realm: ctx.realmTablesFor(session as SessionId).items,
-      own: ctx.editor().ownRules(session).items
+      own: ctx.spelledItemsFor(session as SessionId, ctx.editor().ownRules(session).items)
     };
   });
   handle(Invoke.setItemDetails, (_caller, session: unknown, rules: unknown) => {
