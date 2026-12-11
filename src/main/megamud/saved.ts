@@ -174,6 +174,12 @@ export function ruleOnto(rec: MonsterRec, rule: MonsterRule): void {
   bit(rule.noBackstab, MonsterFlag.DontBackstab);
   bit(rule.notHostile, MonsterFlag.NotHostile);
   bit(rule.stopToKill, MonsterFlag.StopToKill);
+  // Ours (2026-12-08): an enemy is hostile, whatever else its rows say. The
+  // realm's rows mark a passive monster not hostile (and avoided); the
+  // player who makes it an enemy means it fought, not rested beside until it
+  // strikes this character: Fatty, at 90%, rested while the Angelic Demon he
+  // had made an enemy beat Skinny. A quest's enemies are put on the same way.
+  if (rec.relationship === Stance.Enemy) rec.flags &= ~MonsterFlag.NotHostile;
   if (rule.preAttack) {
     rec.preSpell = rule.preAttack.spell.slice(0, 4);
     rec.preMax = rule.preAttack.max;

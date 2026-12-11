@@ -100,6 +100,19 @@ describe('our monster table on the engine’s records', () => {
     expect([one.relationship, two.relationship]).toEqual([5, 5]);
   });
 
+  // Ours (2026-12-08): the Angelic Demon, passive by the realm's rows, made an enemy.
+  it('takes an enemy for hostile, whatever its rows say', () => {
+    const { s } = session();
+    s.data.monsters = [];
+    const rec = Object.assign(newMonster(s.data), { name: 'Angelic Demon' });
+    rememberRule(s, { mob: 'angelic demon', relationship: 'avoid', notHostile: true });
+    expect(rec.flags & 0x200).toBe(0x200);
+    rememberRule(s, { mob: 'angelic demon', relationship: 'enemy', notHostile: true });
+    expect(rec.flags & 0x200).toBe(0);
+    rememberRule(s, { mob: 'angelic demon', relationship: 'escape', notHostile: true });
+    expect(rec.flags & 0x200).toBe(0x200);
+  });
+
   it('makes a record for a monster the realm’s data never named', () => {
     const { s } = session();
     s.data.monsters = [];
