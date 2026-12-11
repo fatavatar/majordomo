@@ -16,7 +16,13 @@ import type { WorldGraph } from '../world/WorldGraph';
 import { loadedItem, RELATIONSHIP_NUMBER } from './saved';
 import { COPPER_PER, counterPriceInCopper } from '../../shared/coins';
 import { ITEM_KINDS } from '../../shared/items';
-import { ITEM_FLAG_BITS, ITEM_FLAGS, itemKey, type ItemRule } from '../../shared/itemRules';
+import {
+  ITEM_FLAG_BITS,
+  ITEM_FLAGS,
+  itemKey,
+  itemSpeller,
+  type ItemRule
+} from '../../shared/itemRules';
 import {
   MEGAMUD_ANYWHERE,
   MEGAMUD_CHASE,
@@ -309,12 +315,15 @@ export function megaDataFrom(
     facts.set(rec, item);
     items.push(rec);
   }
+  // A row kept in lower case, as rows were before 2026-12-09, as the realm spells it.
+  const spell = itemSpeller(byName.keys());
   for (const rule of choices.items) {
-    let rec = byName.get(rule.item);
+    const name = spell(rule.item);
+    let rec = byName.get(name);
     if (rec === undefined) {
       // A row for an item the realm data does not name.
-      rec = loadedItem(rule.item);
-      byName.set(rule.item, rec);
+      rec = loadedItem(name);
+      byName.set(name, rec);
       items.push(rec);
     }
     applyItemRule(rec, rule, world);

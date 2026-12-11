@@ -102,7 +102,7 @@ describe('the item table from a realm database', () => {
       { Number: 4, Name: 'spiked shield', ItemType: 0, Gettable: 1, 'Abil-3': 116 }
     ]);
     expect(rules).toEqual([
-      { item: 'dagger', backstab: true },
+      { item: 'Dagger', backstab: true },
       { item: 'stove', cannotTake: true }
     ]);
   });

@@ -140,7 +140,12 @@ import { asPlayerStance, isRemoteName, type PlayerGrant, type RemoteName } from 
 import type { Profile } from '../shared/profiles';
 import { type MessageTable } from '../shared/messageTriggers';
 import { type MonsterTable } from '../shared/monsterRules';
-import { mergeItemRules, type ItemTable } from '../shared/itemRules';
+import {
+  mergeItemRules,
+  spelledItemRules,
+  type ItemRule,
+  type ItemTable
+} from '../shared/itemRules';
 import type { MegaSettings } from '../shared/megamud/settings';
 import { megamudFromConfig } from '../shared/megamud/fromConfig';
 import type { MegaData } from './megamud/data';
@@ -1564,7 +1569,7 @@ function megaDataFor(id: SessionId, profile: Profile): MegaData {
   const runic = profile.config.connection.coins.runic;
   const world = worldFor(id);
   const tables = realmTablesFor(id);
-  const own = profile.config.automation.loot.itemDetails;
+  const own = spelledItemsFor(id, profile.config.automation.loot.itemDetails);
   // The character's rows by what they say: its file is read again on every
   // save (its MegaMUD settings save as they are changed), and a fresh array
   // saying the same thing is no reason to build the databases again.
@@ -2079,9 +2084,30 @@ function realmTablesFor(id: SessionId): RealmTables {
   return {
     messages: realmMessages?.forServer(serverId).triggers ?? [],
     monsters: realmMonsters?.forServer(serverId).monsters ?? [],
-    items: realmItems?.forServer(serverId).items ?? []
+    items: spelledItemsFor(id, realmItems?.forServer(serverId).items ?? [])
   };
 }
+
+/**
+ * Item rows naming each item as the character's realm spells it
+ * (`WorldGraph.spellItem`), case and all (2026-12-09): a row kept in lower
+ * case, as every row was before, still finds `Staff of the Undead`. Rows are
+ * respelled where they are read, so a file is put right when it is next saved.
+ */
+function spelledItemsFor(id: SessionId, rows: readonly ItemRule[]): readonly ItemRule[] {
+  const world = worldFor(id);
+  if (world === undefined) return rows;
+  // The same rows for the same table and realm: `megaDataFor` rebuilds on a new array.
+  const was = itemsSpelled.get(rows);
+  if (was !== undefined && was.world === world) return was.rows;
+  const spelled = spelledItemRules(rows, (name) => world.spellItem(name));
+  itemsSpelled.set(rows, { world, rows: spelled });
+  return spelled;
+}
+const itemsSpelled = new WeakMap<
+  readonly ItemRule[],
+  { world: WorldGraph; rows: readonly ItemRule[] }
+>();
 
 /**
  * What a realm database holds (2026-11-10), said to whoever uploaded it: its
@@ -2669,6 +2695,7 @@ const ipcContext = {
     return realms;
   },
   realmTablesFor,
+  spelledItemsFor,
   reportSoftwareCompositing,
   reveal,
   rosterFor,

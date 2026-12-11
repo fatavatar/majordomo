@@ -206,7 +206,7 @@ describe("an Items.md's choices", () => {
     );
     expect(items.map((item) => item.rule)).toEqual([
       {
-        item: 'healing potion',
+        item: 'Healing Potion',
         collect: true,
         buy: true,
         mustHaveMin: true,
@@ -236,6 +236,10 @@ describe("an Items.md's rows for a realm's table", () => {
       )
     );
     expect(read).toBe(3);
-    expect(rows).toEqual([{ item: 'rope', buy: true }]);
+    // `Rope` is another item, case and all (2026-12-09).
+    expect(rows).toEqual([
+      { item: 'rope', buy: true },
+      { item: 'Rope', collect: true }
+    ]);
   });
 });

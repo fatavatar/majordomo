@@ -88,7 +88,7 @@ import {
   savedItems,
   savedStances
 } from '../megamud/saved';
-import { ITEM_FLAG_BITS, itemKey, type ItemRule } from '../../shared/itemRules';
+import { ITEM_FLAG_BITS, itemKey, itemSpeller, type ItemRule } from '../../shared/itemRules';
 import type { MonsterRule, Relationship } from '../../shared/monsterRules';
 import type { PlayerFacts } from '../../shared/players';
 import type { MegaCount } from '../../shared/tally';
@@ -834,11 +834,12 @@ export class MegaEngine {
    * and put back as it was when the errand lets it go. Never the file.
    */
   alsoTake(name: string, on: boolean): void {
-    const key = itemKey(name);
+    // As the records spell it: an errand's name may be in another case (`itemSpeller`).
+    const key = itemKey(itemSpeller(this.s.data.items.map((item) => item.name))(name));
     if (on === this.lentItems.has(key)) return;
     if (on) {
       this.lentItems.add(key);
-      this.itemRecord(name);
+      this.itemRecord(key);
     } else this.lentItems.delete(key);
     this.itemLent.takeOff();
     this.takeOnto();

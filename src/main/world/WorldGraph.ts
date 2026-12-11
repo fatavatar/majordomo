@@ -125,9 +125,10 @@ import {
   WEAPON_CLASS,
   WEAPON_TYPE,
   WORN_SLOT,
-  bareName,
+  bareSpelling,
   itemKind
 } from '../../shared/items';
+import { itemSpeller } from '../../shared/itemRules';
 import { tuning } from '../app/tuning';
 import type { TuningConfig } from '../../shared/internal';
 import { counterPriceInCopper, currencyOfCode } from '../../shared/coins';
@@ -2065,16 +2066,16 @@ export class WorldGraph {
    * confirmation, not the guess `lost()` makes for want of an index.
    */
   itemIdNamed(name: string): number | null {
-    const key = bareName(name);
-    if (key.length === 0) return null;
-    const exact = this.oneRowNamed(key);
+    const spelled = bareSpelling(name);
+    if (spelled.length === 0) return null;
+    const exact = this.oneRowNamed(spelled);
     if (exact !== null) return exact;
-    return key.endsWith('s') ? this.oneRowNamed(key.slice(0, -1)) : null;
+    return /s$/i.test(spelled) ? this.oneRowNamed(spelled.slice(0, -1)) : null;
   }
 
   /** One row for this exact spelling, or null for absent and for shared. */
-  private oneRowNamed(key: string): number | null {
-    const rows = this.itemRowsByName.get(key);
+  private oneRowNamed(spelled: string): number | null {
+    const rows = this.rowsSpelled(spelled);
     // Absent is a name the realm cannot place; more than one is a name that
     // does not say which row. Both are *nobody has said*, not *not carried*.
     if (rows === undefined) return null;
@@ -2120,7 +2121,7 @@ export class WorldGraph {
   itemsNamed(names: readonly string[]): Record<string, WorldItem> {
     const found: Record<string, WorldItem> = {};
     for (const name of names) {
-      const item = this.itemsByName.get(name.trim().toLowerCase());
+      const item = this.itemSpelled(name.trim());
       if (item) found[name] = item;
     }
     return found;
@@ -2196,7 +2197,7 @@ export class WorldGraph {
     } = {}
   ): ItemEntity {
     const name = rawName.trim();
-    const known = this.itemsByName.get(name.toLowerCase());
+    const known = this.itemSpelled(name);
     const entity: ItemEntity = {
       name,
       source: known === undefined ? 'wire' : 'hybrid',
@@ -2217,7 +2218,7 @@ export class WorldGraph {
      * several, and printing it would make the same claim `oneRowNamed`
      * refuses to make about a key.
      */
-    const rows = this.itemRowsByName.get(name.toLowerCase());
+    const rows = this.rowsSpelled(name);
     if (rows !== undefined && rows.length > 0) entity.ids = rows;
     this.fillFromRow(entity, known);
     /*
@@ -3654,6 +3655,33 @@ export class WorldGraph {
     return this.items.values();
   }
 
+  /**
+   * Ours (2026-12-09): the rows of a name, narrowed to those spelled as asked
+   * when any are, as MegaMUD finds an item (`itemKey`): `Leather Pants` is
+   * #3262 and `leather pants` #22. A name no row spells so has every row it
+   * holds in any case, as before.
+   */
+  private rowsSpelled(spelled: string): number[] | undefined {
+    const rows = this.itemRowsByName.get(spelled.toLowerCase());
+    if (rows === undefined || rows.length < 2) return rows;
+    const exact = rows.filter((id) => this.items.get(id)?.name.trim() === spelled);
+    return exact.length > 0 ? exact : rows;
+  }
+
+  /** The first row `rowsSpelled` gives, which is `itemsByName`'s when none is spelled apart. */
+  private itemSpelled(spelled: string): WorldItem | undefined {
+    const first = this.rowsSpelled(spelled)?.[0];
+    return first === undefined ? undefined : this.items.get(first);
+  }
+
+  private speller: ((name: string) => string) | null = null;
+
+  /** An item name as this realm spells it (`itemSpeller`): how a row kept in lower case finds its item. */
+  spellItem(name: string): string {
+    this.speller ??= itemSpeller([...this.items.values()].map((item) => item.name));
+    return this.speller(name);
+  }
+
   allClasses(): readonly WorldClass[] {
     return this.classes;
   }
@@ -3934,7 +3962,7 @@ export class WorldGraph {
    * portal`'s first is placed nowhere while its others stand in 26 rooms.
    */
   private withPlacements(item: WorldItem): WorldItem {
-    const rows = this.itemRowsByName.get(item.name.trim().toLowerCase()) ?? [item.id];
+    const rows = this.rowsSpelled(item.name.trim()) ?? [item.id];
     const placed = this.itemPlaces(rows);
     return placed === undefined ? item : { ...item, placed };
   }
