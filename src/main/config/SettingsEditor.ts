@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import {
   defaultSettings,
@@ -229,6 +230,24 @@ export class SettingsEditor {
      * not this one. That is the whole of "Global is just defaults".
      */
     const creating = !fs.existsSync(file);
+    /*
+     * Written over what the form read, or not at all (2026-12-08). Every save
+     * writes the whole form, so one made in a window that read the file before
+     * another window's save put back everything that save changed: Skinny's
+     * MegaMUD profile switched to 1 and edited in one browser tab, and a tab
+     * still showing profile 2 switched it back with the next change made in
+     * it. Refused, the window reads the file again (`SettingsScreen`).
+     */
+    if (!creating && draft.revision !== undefined) {
+      if (fileRevision(fs.readFileSync(file, 'utf8')) !== draft.revision) {
+        return {
+          ok: false,
+          error: t('app.profiles.changedElsewhere', {
+            name: draft.name.length > 0 ? draft.name : id
+          })
+        };
+      }
+    }
     /*
      * Its MegaMUD settings, with the rest of it (2026-10-18), over the file's
      * own so the sections the window does not edit are kept. The password
@@ -1351,13 +1370,17 @@ export class SettingsEditor {
       const file = this.home.profile(id).file;
       if (!fs.existsSync(file)) continue;
       let raw: unknown;
+      let revision = '';
       try {
-        raw = parse(fs.readFileSync(file, 'utf8'));
+        const text = fs.readFileSync(file, 'utf8');
+        revision = fileRevision(text);
+        raw = parse(text);
       } catch (error) {
         // One unreadable file never costs you the others, and the screen is
         // where somebody can actually do something about it.
         characters.push({
           ...blank(id),
+          revision,
           error: error instanceof Error ? error.message : t('errors.settings.profileUnreadable')
         });
         continue;
@@ -1382,6 +1405,7 @@ export class SettingsEditor {
 
       characters.push({
         id,
+        revision,
         name: typeof record['name'] === 'string' ? record['name'] : id,
         accent: accentOf(
           record['accent'],
@@ -1611,9 +1635,15 @@ function accentOf(value: unknown, fallback: ProfileAccent): ProfileAccent {
 }
 
 /** A character whose file could not be read at all: enough to list and fix. */
+/** A profile file's text, as `ProfileEditable.revision` names it. */
+export function fileRevision(text: string): string {
+  return createHash('sha1').update(text).digest('hex');
+}
+
 function blank(id: string): ProfileEditable {
   return {
     id,
+    revision: '',
     name: id,
     accent: 'cyan',
     theme: '',

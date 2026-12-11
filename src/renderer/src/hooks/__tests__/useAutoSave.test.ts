@@ -451,3 +451,65 @@ describe('taking the form away before the delay has run', () => {
     expect(existsSync(fileOf('new'))).toBe(false);
   });
 });
+
+/*
+ * 2026-12-08: the form read again from a file another window wrote. What
+ * arrives that way is what is on disk, not an edit to save back over it.
+ */
+describe('a form read again from disk', () => {
+  const probe = host();
+  const out: RefObject<AutoSave<Form> | null> = { current: null };
+  let writes: string[];
+  const write: Write = (identity, value) => {
+    writes.push(`${identity}:${value.note}`);
+    return Promise.resolve(null);
+  };
+  const render = (value: Form): void =>
+    probe.render({ identity: 'skinny', value, write, out: out as RefObject<AutoSave | null> });
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    writes = [];
+  });
+
+  afterEach(() => {
+    probe.unmount();
+    out.current = null;
+    vi.useRealTimers();
+  });
+
+  it('is not saved back', async () => {
+    render({ name: 'Skinny', note: 'profile 2' });
+    const read = { name: 'Skinny', note: 'profile 1' };
+    act(() => {
+      out.current?.adopt(read);
+      render(read);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(DELAY * 3);
+    });
+    expect(writes).toEqual([]);
+    render({ name: 'Skinny', note: 'profile 1, edited' });
+    await act(async () => {
+      vi.advanceTimersByTime(DELAY * 3);
+    });
+    expect(writes).toEqual(['skinny:profile 1, edited']);
+  });
+
+  it('drops an edit still waiting to be saved', async () => {
+    render({ name: 'Skinny', note: '' });
+    render({ name: 'Skinny', note: 'typed' });
+    expect(out.current?.state).toBe('pending');
+    const read = { name: 'Skinny', note: 'from disk' };
+    act(() => {
+      out.current?.adopt(read);
+      render(read);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(DELAY * 3);
+    });
+    expect(writes).toEqual([]);
+    expect(out.current?.state).toBe('idle');
+  });
+});

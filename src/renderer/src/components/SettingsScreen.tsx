@@ -87,6 +87,7 @@ import type {
   MegaChoices,
   MegaNames,
   ProfileEditable,
+  ProfileSummary,
   SessionId,
   SettingsSnapshot
 } from '@shared/ipc';
@@ -360,6 +361,12 @@ export interface SettingsScreenProps {
   onClose(): void;
   load(): Promise<SettingsSnapshot>;
   saveProfile(id: string, draft: ProfileDraft): Promise<string | null>;
+  /**
+   * The characters on disk as last pushed (`Push.profiles`). A new list is a
+   * file changed, perhaps by another window, so the screen reads them again
+   * and a form with nothing waiting to be saved follows what is on disk.
+   */
+  roster?: readonly ProfileSummary[];
   deleteProfile(id: string): Promise<string | null>;
   /** What a character's running engine offers its MegaMUD tabs. See `MegaMudSettings`. */
   megamudChoices(id: string): Promise<MegaChoices | null>;
@@ -1554,6 +1561,7 @@ export default function SettingsScreen({
   onClose,
   load,
   saveProfile,
+  roster,
   deleteProfile,
   megamudChoices,
   megamudNames,
@@ -1701,6 +1709,23 @@ export default function SettingsScreen({
     setHistory(value === null ? null : begin(value));
   }, []);
 
+  /**
+   * Which reading of each character's file its form came from
+   * (`ProfileEditable.revision`): handed back with every save, so one made
+   * from a reading another window has since written over is refused rather
+   * than putting back what that window changed (2026-12-08). See
+   * `SettingsEditor.saveProfile`.
+   */
+  const readings = useRef(new Map<string, string>());
+  /** A character's form put on screen from its entry, and which reading it is. */
+  const openForm = useCallback(
+    (entry: ProfileEditable): void => {
+      readings.current.set(entry.id, entry.revision);
+      loadForm(formOf(entry));
+    },
+    [loadForm]
+  );
+
   /*
    * The same pair for the other two forms. `set*` records a step, `load*`
    * starts a fresh history -- and every call site below reads as it did, which
@@ -1765,7 +1790,7 @@ export default function SettingsScreen({
       const hereRealm = next.servers.find((server) => server.name === here?.serverName);
       if (here && openAt !== NEW_CHARACTER && openAt !== here.id) {
         setSelected(here.id);
-        loadForm(formOf(here));
+        openForm(here);
       }
       if (hereRealm) {
         setServerPick(hereRealm.name);
@@ -1809,7 +1834,7 @@ export default function SettingsScreen({
       if (asked) {
         setTab('characters');
         setSelected(asked.id);
-        loadForm(formOf(asked));
+        openForm(asked);
         return;
       }
 
@@ -1843,7 +1868,7 @@ export default function SettingsScreen({
       );
     }
     const found = snapshot?.characters.find((entry) => entry.id === selected);
-    if (found) loadForm(formOf(found));
+    if (found) openForm(found);
   }, [open, selected, form, snapshot]);
 
   useEffect(() => {
@@ -1920,13 +1945,43 @@ export default function SettingsScreen({
     enabled: open && tab === 'characters' && editingCharacter,
     same: sameForm,
     save: async (value) => {
-      const refusal = await saveProfile(selected ?? '', draftOf(value));
-      // Only on success: a refused save leaves the list describing what is
-      // still on disk, which is the truth.
-      if (refusal === null) await refresh();
+      const id = selected ?? '';
+      const refusal = await saveProfile(id, {
+        ...draftOf(value),
+        revision: readings.current.get(id)
+      });
+      // Read again either way: after a save, for the reading it made; after a
+      // refusal, because the likeliest is another window's save, which the
+      // form then follows (below). Any other refusal finds the file as it was.
+      const next = await refresh();
+      const entry = next.characters.find((character) => character.id === id);
+      if (refusal === null && entry) readings.current.set(id, entry.revision);
       return refusal;
     }
   });
+
+  /*
+   * Another window's save (2026-12-08). The roster is pushed whenever a file
+   * changes; the snapshot is read again, and a character form with nothing
+   * waiting to be saved follows the file. A form with an edit pending keeps
+   * it, and its save, made from the older reading, is refused and lands here.
+   */
+  const latestRefresh = useRef(refresh);
+  latestRefresh.current = refresh;
+  const opened = useRef(open);
+  opened.current = open;
+  useEffect(() => {
+    if (opened.current) void latestRefresh.current().catch(() => undefined);
+  }, [roster]);
+  useEffect(() => {
+    if (!open || snapshot === null || selected === null || selected === NEW_CHARACTER) return;
+    if (characterSave.state === 'pending' || characterSave.state === 'saving') return;
+    const entry = snapshot.characters.find((character) => character.id === selected);
+    const read = readings.current.get(selected);
+    if (!entry || read === undefined || entry.revision === read) return;
+    characterSave.adopt(formOf(entry));
+    openForm(entry);
+  }, [open, snapshot, selected, characterSave.state, characterSave.adopt, openForm]);
 
   const editingServer = serverPick !== null && serverPick !== NEW_SERVER;
   const serverSave = useAutoSave<ServerDraft>({
@@ -2000,9 +2055,10 @@ export default function SettingsScreen({
       if (id === NEW_CHARACTER)
         return loadForm(emptyForm(servers, snapshot?.global ?? null, snapshot?.newMegamud ?? null));
       const found = characters.find((entry) => entry.id === id);
-      loadForm(found ? formOf(found) : null);
+      if (found) openForm(found);
+      else loadForm(null);
     },
-    [characters, servers, snapshot, characterSave.flush]
+    [characters, servers, snapshot, characterSave.flush, openForm]
   );
 
   /**

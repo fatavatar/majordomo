@@ -480,6 +480,12 @@ export interface SpellOption {
  */
 export interface ProfileEditable {
   id: string;
+  /**
+   * The file as this snapshot read it (a hash of its text). A save hands it
+   * back (`ProfileDraft.revision`), and one made from an older reading is
+   * refused rather than written over what another window saved since.
+   */
+  revision: string;
   name: string;
   accent: ProfileAccent;
   /** `ui.theme` as this character's file states it; '' follows the options file. */
