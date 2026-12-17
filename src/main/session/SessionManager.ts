@@ -583,7 +583,8 @@ export class SessionManager {
    * terminal is fed framed lines now and what that costs.
    */
   private readonly feed: TerminalFeed;
-  private readonly world: WorldGraph | undefined;
+  /** The realm's data; changed under a running session by `useWorld`. */
+  private world: WorldGraph | undefined;
   /**
    * Which lineage's arithmetic *this server* runs, once the wire has said so.
    *
@@ -1053,7 +1054,7 @@ export class SessionManager {
     this.classifier = new Classifier(
       {
         present: () => this.tracker.current.room.occupants.map((who) => who.name),
-        mob: (name) => world?.mob(name),
+        mob: (name) => this.world?.mob(name),
         self: () => this.tracker.current.name
       },
       // And the spell message table, for the whole-line sentences no frame
@@ -1083,7 +1084,7 @@ export class SessionManager {
       (text) => sentences.messages.match(text),
       // And which of its rows a confusing spell prints when it throws a
       // command away, so a fumble in any of the realm's words is read as one.
-      (row) => world?.confusionMessages().has(row) ?? false
+      (row) => this.world?.confusionMessages().has(row) ?? false
     );
     this.world = world;
     // A different realm is a different set of corridors; the preferred ones
@@ -2556,6 +2557,24 @@ export class SessionManager {
    * it arrives from the realm's own files. One door, because the three always
    * arrive together.
    */
+  /**
+   * The realm's data changed under a running session (2026-12-17): a new
+   * database given to the realm, or one it now names. Everything here reads
+   * the world when it decides, so it is swapped in place, and the corridors
+   * preferred are derived again. Archer and Bowel, built on
+   * `mudrev-silvermere-6.mdb`, kept its 38,908 rooms for days after the realm
+   * was given `realm-of-legends (3).mdb`, and were told the realm's Rocspire
+   * room 21/1 was not in the realm data while the Map card, which reads the
+   * realm's data afresh, drew it.
+   */
+  useWorld(world: WorldGraph | undefined): void {
+    if (world === this.world) return;
+    this.world = world;
+    this.tracker.useWorld(world);
+    this.preferred = null;
+    this.realmMismatchSaid = false;
+  }
+
   configureRealm(realm: RealmData): void {
     this.useCoins(realm.coins);
     this.useMonsters(realm.monsters);

@@ -684,6 +684,7 @@ export class SessionHost {
         config.connection.locate
       );
       slot.manager.configureInternal(this.options.internal());
+      slot.manager.useWorld(this.options.worldFor(slot.id));
       slot.manager.configureRealm(this.realmFor(slot.id, config));
       slot.manager.configureStats(config.connection.stats, config.logging.stats);
       const mega = this.options.megamudFor?.(slot.id) ?? null;
