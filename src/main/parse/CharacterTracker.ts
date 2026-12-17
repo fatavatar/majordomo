@@ -855,7 +855,7 @@ export class CharacterTracker {
   private relayedSneakAt: number | null = null;
 
   constructor(
-    private readonly world?: WorldGraph,
+    private world?: WorldGraph,
     private readonly lore: MobLore = NO_LORE,
     /**
      * Told when the character proves the realm data wrong.
@@ -899,6 +899,11 @@ export class CharacterTracker {
       withOccupant: (state, name) => this.withOccupant(state, name)
     });
     this.state = { ...this.state, players: absorbFacts(NO_PLAYERS, players.recall()) };
+  }
+
+  /** The realm's data, changed under a running session (`SessionManager.useWorld`). */
+  useWorld(world: WorldGraph | undefined): void {
+    this.world = world;
   }
 
   /** The walker is about to send `command`, and knows it is a move. See `Expectations`. */

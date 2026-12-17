@@ -3856,3 +3856,55 @@ describe('the MegaMUD engine’s questions', () => {
     expect(manager.automation.megaQuestion).toBeUndefined();
   });
 });
+
+/*
+ * The realm given new data under a running session (2026-12-17): Archer and
+ * Bowel, built on a database without Rocspire, kept it for days after the
+ * realm was given one with it, and were told 21/1 was not in the realm data.
+ */
+describe('the realm data changed under a running session', () => {
+  function worldOf(rooms: object[]): WorldGraph {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-swap-'));
+    const file = path.join(dir, 'rooms.jsonl.gz');
+    fs.writeFileSync(
+      file,
+      zlib.gzipSync(
+        [
+          JSON.stringify({ v: 1, source: 'test', rooms: rooms.length, generatedAt: 'x' }),
+          ...rooms.map((room) => JSON.stringify(room))
+        ].join('\n') + '\n'
+      )
+    );
+    const world = WorldGraph.load(file);
+    fs.rmSync(dir, { recursive: true, force: true });
+    return world;
+  }
+
+  const ROCSPIRE = 'Location:            21,1\r\nRocspire, Rope Bridge\r\nObvious exits: north\r\n';
+
+  it('reads the new data, and says a room it lacks again', async () => {
+    // A socket and a poll: the fake clock some tests above leave behind stops both.
+    vi.useRealTimers();
+    const without = haven();
+    const withIt = worldOf([{ m: 21, r: 1, n: 'Rocspire, Rope Bridge', x: {} }]);
+    const { sink, notices } = collect();
+    manager = new SessionManager(sink, without);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    const mismatches = (): number => notices.filter((n) => n.includes('21,1')).length;
+
+    socket.write(ROCSPIRE);
+    await until(() => mismatches() === 1);
+
+    manager.useWorld(withIt);
+    socket.write('[HP=100/MA=50]:' + PROMPT_REPAINT + ROCSPIRE);
+    await until(() => manager!.character.room.number === 1);
+    socket.write('[HP=99/MA=50]:' + PROMPT_REPAINT);
+    await settled(99);
+    expect(mismatches()).toBe(1);
+
+    manager.useWorld(without);
+    socket.write(ROCSPIRE);
+    await until(() => mismatches() === 2);
+  });
+});
