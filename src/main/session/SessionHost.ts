@@ -312,6 +312,8 @@ export interface SessionHostOptions {
   characterChanged?(id: SessionId): void;
   /** A party member said `@forget` to this character: its roster leaves them out of Regroup. */
   partyForgot?(id: SessionId, name: string): void;
+  /** A player joined this character's party, or it joined one: its roster takes them back into Regroup. */
+  partyJoined?(id: SessionId, name: string): void;
   /** Whether a leader's `@party <command>` to this character is one it already did itself. */
   partyAlreadyDone?(id: SessionId, leader: string, command: string): boolean;
 }
@@ -517,6 +519,7 @@ export class SessionHost {
         acted: (act) => slot.capture?.act(act),
         engineLog: (kind, text) => slot.capture?.engine(kind, text),
         partyForgot: (name) => this.options.partyForgot?.(id, name),
+        partyJoined: (name) => this.options.partyJoined?.(id, name),
         partyAlreadyDone: (leader, command) =>
           this.options.partyAlreadyDone?.(id, leader, command) ?? false
       },

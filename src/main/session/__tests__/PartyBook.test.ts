@@ -98,6 +98,16 @@ describe('the rosters kept (PartyBook)', () => {
     expect(seen).toHaveLength(2);
   });
 
+  /* Skinny back in Fatty's party after MegaMUD's teleport said @forget (2026-12-11). */
+  it('takes back a member who joins again, only on their realm', () => {
+    const { book: kept } = book();
+    kept.save(roster('a', ['Fatty', 'Skinny']));
+    kept.save(roster('b', ['Skinny'], { realm: 'Paradigm', forgotten: ['Skinny'] }));
+    kept.forget('Skinny Inc', 'Skinny');
+    kept.remember('Skinny Inc', 'skinny');
+    expect(kept.all.map((entry) => entry.forgotten)).toEqual([[], ['Skinny']]);
+  });
+
   it('removes a roster, and one saved with nobody in it', () => {
     const { book: kept } = book();
     kept.save(roster('a', ['Fatty']));

@@ -186,6 +186,8 @@ export interface MegaEngineHost {
   afflicted?(name: SharedAffliction, on: boolean, cause: AfflictionCause | null): void;
   /** A party member said `@forget` (`SessionHost.partyForgot`). */
   partyForgot?(name: string): void;
+  /** A player joined the party (`SessionHost.partyJoined`). */
+  partyJoined?(name: string): void;
   /** A leader's `@party` already done by this character itself (`SessionHost.partyAlreadyDone`). */
   partyAlreadyDone?(leader: string, command: string): boolean;
   /** Whether the client's party listing has this player joined (`SessionHost.inParty`). */
@@ -696,6 +698,7 @@ export class MegaEngine {
       },
       activity: (text) => this.host.logged?.('doing', text),
       partyForgot: (name) => this.host.partyForgot?.(name),
+      partyJoined: (name) => this.host.partyJoined?.(name),
       partyAlreadyDone: (leader, command) => this.host.partyAlreadyDone?.(leader, command) ?? false,
       inParty: (name) => this.host.inParty?.(name) ?? false,
       landable: (spells) => this.landable(spells),

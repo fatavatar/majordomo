@@ -488,6 +488,8 @@ export interface SessionSink {
   engineLog?(kind: EngineLogKind, text: string): void;
   /** A party member said `@forget`: the Party card's roster leaves them out of Regroup. */
   partyForgot?(name: string): void;
+  /** A player joined the party: the Party card's roster takes them back into Regroup. */
+  partyJoined?(name: string): void;
   /** A leader's `@party` the Party card already had this character do itself. */
   partyAlreadyDone?(leader: string, command: string): boolean;
   /** How a route walk is going, when one is running. */
@@ -3438,6 +3440,7 @@ export class SessionManager {
           // Where MegaMUD would play the sound its `[Alerts]` names.
           alert: (which) => this.sink.notice(megaAlertText(which)),
           partyForgot: (name) => this.sink.partyForgot?.(name),
+          partyJoined: (name) => this.sink.partyJoined?.(name),
           partyAlreadyDone: (leader, command) =>
             this.sink.partyAlreadyDone?.(leader, command) ?? false,
           inParty: (name) => joinedTheParty(this.tracker.current, name),

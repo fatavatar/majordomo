@@ -779,6 +779,14 @@ function partyForgot(id: SessionId, name: string): void {
   announce('party', t('session.party.leaderDisbanded', { leader: name }), 'log');
 }
 
+/**
+ * `name` joined the party of one of ours, or one of ours joined a party
+ * (2026-12-11): taken off its roster's `@forget` list, back in Regroup.
+ */
+function partyJoined(id: SessionId, name: string): void {
+  parties?.remember(labelOf(id).server, name);
+}
+
 /** One Regroup act, carried out by the character it names. Whether it was taken. */
 function regroup(act: RegroupAct): boolean {
   const manager = host?.get(act.session)?.manager;
@@ -2435,6 +2443,7 @@ function createHost(): SessionHost {
       partyKeeper.check(parties.all, keptOn);
     },
     partyForgot,
+    partyJoined,
     partyAlreadyDone,
     logDirectory,
     toAttached: (channel, message) => windows.toAttached(channel, message),

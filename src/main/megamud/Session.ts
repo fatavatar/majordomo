@@ -367,6 +367,13 @@ export interface SessionHost {
    */
   partyForgot?(name: string): void;
   /**
+   * A player joined this character's party, or this character joined one
+   * (`<name> started to follow you`, `You are now following`): ours — the
+   * Party card's roster takes them back into Regroup after a `@forget`, as
+   * MegaMUD's own party list takes them back on the join.
+   */
+  partyJoined?(name: string): void;
+  /**
    * Ours: whether the leader's `@party <command>` is one the Party card
    * already had this character do itself, so it is not done twice.
    */
