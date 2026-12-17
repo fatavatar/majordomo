@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  isForgotten,
   readPlace,
   readRoster,
   sameName,
@@ -126,6 +127,24 @@ export class PartyBook {
       return { ...entry, forgotten: [...entry.forgotten, member.name] };
     });
     if (touched) this.commit(next);
+  }
+
+  /**
+   * `name` joined a party on `realm` (2026-12-11): back in, so taken off the
+   * `@forget` list of its roster, as MegaMUD's own party list takes a member
+   * back on the join. MegaMUD says `@forget` for a member it teleports out at
+   * critical HP, and Skinny, relogged and back in Fatty's party, was still left
+   * out of the party put back together after a Muster's `sys goto`.
+   */
+  remember(realm: string, name: string): void {
+    this.load();
+    this.commit(
+      this.kept.map((entry) =>
+        entry.realm === realm && isForgotten(entry, name)
+          ? { ...entry, forgotten: entry.forgotten.filter((f) => !sameName(f, name)) }
+          : entry
+      )
+    );
   }
 
   private commit(next: PartyRoster[]): void {

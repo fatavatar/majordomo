@@ -248,6 +248,8 @@ export function rankLine(s: Session, line: string): number {
     stopHolding(s);
     freeSteps(s.loopPath);
     freeSteps(s.path);
+    // Ours (2026-12-11): back in a party, so the Party card's roster takes this character back.
+    s.host.partyJoined?.(s.Player_Name);
     return 1;
   }
   if (line.indexOf('You are no longer following') !== -1) return noLongerFollowing(s);
@@ -269,6 +271,8 @@ export function rankLine(s: Session, line: string): number {
         PartyFlag.JoinAsked
       );
     s.parDue = 1;
+    // Ours (2026-12-11): a member back after its `@forget`, taken back by the Party card's roster too.
+    s.host.partyJoined?.(name);
     return 1;
   }
   at = line.indexOf(' has been removed from your followers');
